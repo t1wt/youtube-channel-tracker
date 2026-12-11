@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: tracker
+      POSTGRES_DB: tracker
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tracker", "-d", "tracker"]
+      interval: 2s
+      retries: 15
+  backend:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://tracker:tracker@postgres/tracker
+      YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: uvicorn app.main:app --host 0.0.0.0
+    ports:
+      - "127.0.0.1:8000:8000"
+volumes:
+  data:
