@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app import youtube
+from app.sync import recent_videos, save_videos, thumbnail, track_videos
 from app.auth import Database, current_user
 from app.models import Channel, TrackedChannel, TrackedVideo, User, Video
 
@@ -16,14 +17,6 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 class ChannelInput(BaseModel):
     channel: str = Field(min_length=1, max_length=512)
-
-
-def thumbnail(snippet):
-    images = snippet.get("thumbnails", {})
-    for size in ("high", "medium", "default"):
-        if size in images:
-            return images[size]["url"]
-    return None
 
 
 def save_channel(db, item):
@@ -72,11 +65,14 @@ def add_channel(data: ChannelInput, user: CurrentUser, db: Database):
         raise HTTPException(422, "Укажите ссылку, ID канала или @handle")
     if item is None:
         raise HTTPException(404, "Канал не найден")
+    videos = recent_videos(item)
     lock_user(db, user)
     channel_id = item["id"]
     if db.get(TrackedChannel, (user.id, channel_id)):
         raise HTTPException(409, "Канал уже отслеживается")
     save_channel(db, item)
+    save_videos(db, videos)
+    track_videos(db, user.id, [video["id"] for video in videos])
     db.add(TrackedChannel(user_id=user.id, channel_id=channel_id))
     db.commit()
     return db.get(Channel, channel_id)

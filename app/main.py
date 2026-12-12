@@ -3,11 +3,13 @@ from fastapi.responses import JSONResponse
 
 from app.auth import router as auth_router
 from app.channels import router as channels_router
+from app.videos import router as videos_router
 from app.youtube import YouTubeError
 
 app = FastAPI(title="YouTube Channel Tracker")
 app.include_router(auth_router)
 app.include_router(channels_router)
+app.include_router(videos_router)
 
 
 @app.exception_handler(YouTubeError)
