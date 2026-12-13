@@ -107,3 +107,16 @@ class QuotaUsage(Base):
     day: Mapped[date] = mapped_column(primary_key=True)
     bucket: Mapped[str] = mapped_column(primary_key=True)
     used: Mapped[int]
+
+
+class MetadataChange(Base):
+    __tablename__ = "metadata_changes"
+    __table_args__ = (
+        Index("ix_changes_entity", "entity", "entity_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity: Mapped[str]
+    entity_id: Mapped[str]
+    changed_at: Mapped[Timestamp]
+    changes: Mapped[dict] = mapped_column(JSONB)
