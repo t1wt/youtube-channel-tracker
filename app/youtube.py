@@ -52,14 +52,14 @@ def request(path, **params):
 
 
 def find_channel(value):
-    items = request("channels", part="snippet,contentDetails", **channel_filter(value))
+    items = request("channels", part="snippet,contentDetails,statistics", **channel_filter(value))
     return next(iter(items), None)
 
 
-def by_ids(path, ids, part):
+def by_ids(path, ids, part, **params):
     items = {}
     for batch in batched(dict.fromkeys(ids), 50):
-        for item in request(path, id=",".join(batch), part=part):
+        for item in request(path, id=",".join(batch), part=part, **params):
             items[item["id"]] = item
     return items
 
@@ -74,7 +74,7 @@ def uploads(playlist):
 
 
 def videos(ids):
-    return by_ids("videos", ids, "snippet,contentDetails,status")
+    return by_ids("videos", ids, "snippet,contentDetails,status,liveStreamingDetails,player,statistics", maxWidth=480)
 
 
 def video_stats(ids):

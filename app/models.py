@@ -55,6 +55,7 @@ class Video(Base):
     thumbnail_url: Mapped[str | None]
     tags: Mapped[list[str] | None] = mapped_column(JSONB)
     category_id: Mapped[str | None]
+    kind: Mapped[str] = mapped_column(server_default="video")
     duration_seconds: Mapped[int | None]
     privacy_status: Mapped[str | None]
     available: Mapped[bool]

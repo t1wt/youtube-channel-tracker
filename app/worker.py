@@ -54,6 +54,11 @@ def discover(db, channel_id, playlist):
 
 def collect_videos(db, minute):
     ids = set(db.scalars(select(TrackedVideo.video_id).distinct()))
+    ordinary = db.scalars(
+        select(Video.id).join(TrackedChannel, Video.channel_id == TrackedChannel.channel_id)
+        .where(Video.updated_at <= minute - timedelta(hours=1), Video.id.not_in(ids))
+        .distinct().order_by(Video.id).limit(50)
+    ).all()
     items = youtube.video_stats(ids)
     rows = []
     for key, item in items.items():
@@ -70,7 +75,7 @@ def collect_videos(db, minute):
         Video.id.in_(ids), (Video.updated_at <= minute - timedelta(minutes=15))
         | (~Video.available & Video.id.in_(items.keys())),
     )))
-    refresh = stale | (ids - items.keys())
+    refresh = stale | (ids - items.keys()) | set(ordinary)
     if not refresh:
         return
     details = youtube.videos(refresh)

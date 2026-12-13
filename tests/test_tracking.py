@@ -131,3 +131,24 @@ def test_quota_blocks_requests_until_next_day(youtube, monkeypatch):
     day += timedelta(days=1)
     assert client.get("/quota").json()["buckets"]["general"]["remaining"] == 3
     assert client.post("/channels", json=channel).status_code == 409
+
+
+def test_channel_content_and_tracking_modes(youtube):
+    client = login("alice")
+    clip = youtube["videos"][0]
+    clip["player"] = {"embedWidth": "270", "embedHeight": "480"}
+    clip["statistics"] = {"viewCount": "52", "likeCount": "3"}
+    live = {**clip, "id": "stream", "liveStreamingDetails": {"actualStartTime": "2023-01-01T00:00:00Z"}}
+    youtube["videos"].append(live)
+    youtube["playlistItems"].append({"contentDetails": {"videoId": "stream"}})
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    path = "/channels/channel/videos"
+    assert client.get(path + "?kind=video").json() == []
+    assert client.get(path + "?kind=live").json()[0]["id"] == "stream"
+    short = client.get(path + "?kind=short&sort=views").json()[0]
+    assert (short["id"], short["views"], short["likes"]) == ("clip", 52, 3)
+    assert client.delete("/videos/clip/tracking").status_code == 204
+    assert client.put("/videos/clip/tracking?channel_id=other").status_code == 422
+    assert client.get(path + "?tracked=false").json()[0]["id"] == "clip"
+    assert client.put("/videos/clip/tracking?channel_id=channel").status_code == 204
+    assert client.get(path + "?tracked=false").json() == []

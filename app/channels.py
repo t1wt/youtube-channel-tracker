@@ -9,7 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app import youtube
 from app.sync import recent_videos, save_videos, thumbnail, track_videos
 from app.auth import Database, current_user
-from app.models import Channel, TrackedChannel, TrackedVideo, User, Video
+from app.models import Channel, ChannelSnapshot, TrackedChannel, TrackedVideo, User, Video
 
 router = APIRouter(prefix="/channels", tags=["channels"])
 CurrentUser = Annotated[User, Depends(current_user)]
@@ -71,6 +71,13 @@ def add_channel(data: ChannelInput, user: CurrentUser, db: Database):
     if db.get(TrackedChannel, (user.id, channel_id)):
         raise HTTPException(409, "Канал уже отслеживается")
     save_channel(db, item)
+    stats = item.get("statistics", {})
+    if "viewCount" in stats:
+        db.execute(insert(ChannelSnapshot).values(
+            channel_id=channel_id, recorded_at=datetime.now(timezone.utc).replace(second=0, microsecond=0),
+            views=int(stats["viewCount"]), subscribers=stats.get("subscriberCount"),
+            video_count=int(stats["videoCount"]),
+        ).on_conflict_do_nothing())
     save_videos(db, videos)
     track_videos(db, user.id, [video["id"] for video in videos])
     db.add(TrackedChannel(user_id=user.id, channel_id=channel_id))

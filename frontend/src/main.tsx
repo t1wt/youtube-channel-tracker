@@ -1,0 +1,293 @@
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  Navigate,
+  Routes,
+  Route,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router-dom";
+import {
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
+import {
+  Sun,
+  Moon,
+  Eye,
+  EyeOff,
+  Menu,
+  LogOut,
+  ArrowLeft,
+  LayoutDashboard,
+  Clapperboard,
+  PanelsTopLeft,
+  AudioLines,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import { api, cache, useData, type User, type Dashboard } from "./api";
+import { Channels, Overview, Content, Avatar } from "./pages";
+import Artwork from "./Artwork";
+import s from "./style.module.css";
+
+function Brand() {
+  return (
+    <div className={s.brand}>
+      <span>
+        <AudioLines size={22} strokeWidth={2.8} />
+      </span>
+      YouTube <b>Channel Tracker</b>
+    </div>
+  );
+}
+function Theme() {
+  const [light, set] = useState(
+    document.documentElement.dataset.theme === "light",
+  );
+  return (
+    <button
+      className={s.icon}
+      aria-label={light ? "Тёмная тема" : "Светлая тема"}
+      onClick={() => {
+        const theme = light ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("theme", theme);
+        set(!light);
+      }}
+    >
+      {light ? <Moon /> : <Sun />}
+    </button>
+  );
+}
+function Auth({ register }: { register: boolean }) {
+  const [visible, set] = useState(false);
+  const navigate = useNavigate();
+  const login = useMutation({
+    mutationFn: async (data: FormData) => {
+      const credentials = Object.fromEntries(data);
+      if (register) await api("/auth/register", "POST", credentials);
+      return api<User>("/auth/login", "POST", credentials);
+    },
+    onSuccess: (user) => {
+      cache.removeQueries({ queryKey: ["data"] });
+      cache.setQueryData(["session"], user);
+      navigate("/channels", { replace: true });
+    },
+  });
+  return (
+    <div className={s.auth}>
+      <div className={s.authLeft}>
+        <header>
+          <Brand />
+          <Theme />
+        </header>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            login.mutate(new FormData(e.currentTarget));
+          }}
+        >
+          <h1>{register ? "Регистрация" : "Вход"}</h1>
+          <p>
+            {register
+              ? "Создайте аккаунт для отслеживания каналов"
+              : "Войдите, чтобы следить за своими каналами"}
+          </p>
+          <label>
+            Логин
+            <input
+              name="login"
+              autoComplete="username"
+              placeholder="Введите логин"
+              minLength={3}
+              maxLength={64}
+              required
+              pattern="[\p{L}\p{N}_.\-]{3,64}"
+              title="От 3 символов. Буквы, цифры, точка, дефис или подчёркивание"
+            />
+          </label>
+          <label>
+            Пароль
+            <div className={s.password}>
+              <input
+                name="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                type={visible ? "text" : "password"}
+                placeholder={register ? "Минимум 8 символов" : "Введите пароль"}
+                minLength={8}
+                maxLength={128}
+                required
+              />
+              <button
+                type="button"
+                className={s.icon}
+                aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+                onClick={() => set(!visible)}
+              >
+                {visible ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+          </label>
+          {login.error && <p role="alert">{login.error.message}</p>}
+          <button className={s.primary} disabled={login.isPending}>
+            {login.isPending
+              ? "Подождите…"
+              : register
+                ? "Создать аккаунт"
+                : "Войти"}
+          </button>
+          <footer>
+            {register ? "Уже есть аккаунт?" : "Нет аккаунта?"}{" "}
+            <Link to={register ? "/login" : "/register"}>
+              {register ? "Войти" : "Зарегистрироваться"}
+            </Link>
+          </footer>
+        </form>
+      </div>
+      <Artwork />
+    </div>
+  );
+}
+function Workspace({ user }: { user: User }) {
+  const [small, collapse] = useState(false);
+  const navigate = useNavigate();
+  const id = useMatch("/channels/:id/*")?.params.id;
+  const { data, error } = useData<Dashboard>("/dashboard");
+  const current = data?.channels.find((c) => c.id === id);
+  const logout = useMutation({
+    mutationFn: () => api("/auth/logout", "POST"),
+    onSuccess: () => {
+      cache.clear();
+      cache.setQueryData(["session"], null);
+      navigate("/login");
+    },
+  });
+  return (
+    <div className={s.shell} data-small={small}>
+      <header>
+        <button
+          className={s.icon}
+          aria-label="Меню"
+          onClick={() => collapse(!small)}
+        >
+          <Menu />
+        </button>
+        <Brand />
+        <div className={s.spacer} />
+        <Theme />
+        <span className={s.account}>{user.login}</span>
+        <button
+          className={s.icon}
+          aria-label="Выйти"
+          title="Выйти"
+          onClick={() => logout.mutate()}
+        >
+          <LogOut />
+        </button>
+      </header>
+      <aside>
+        {id && (
+          <Link to="/channels" title="Все каналы">
+            <ArrowLeft />
+            <span>Все каналы</span>
+          </Link>
+        )}
+        {current ? (
+          <>
+            <div className={s.identity}>
+              <Avatar channel={current} />
+              <span>{current.title}</span>
+            </div>
+            <NavLink end to={"/channels/" + id} title="Обзор">
+              <LayoutDashboard />
+              <span>Обзор</span>
+            </NavLink>
+            <NavLink to={"/channels/" + id + "/content"} title="Контент">
+              <Clapperboard />
+              <span>Контент</span>
+            </NavLink>
+          </>
+        ) : (
+          !id && (
+            <NavLink to="/channels" title="Каналы">
+              <PanelsTopLeft />
+              <span>Каналы</span>
+            </NavLink>
+          )
+        )}
+        {data && (
+          <div className={s.limit}>
+            <span>Подробное отслеживание</span>
+            <strong>{data.tracked_videos} из 50</strong>
+            <progress value={data.tracked_videos} max={50} />
+          </div>
+        )}
+      </aside>
+      <main>
+        {(error || logout.error) && (
+          <p role="alert">{(error || logout.error)?.message}</p>
+        )}
+        {data ? (
+          <Routes>
+            <Route
+              path="/channels"
+              element={<Channels channels={data.channels} />}
+            />
+            {current && (
+              <>
+                <Route
+                  path="/channels/:id"
+                  element={<Overview key={id} channel={current} />}
+                />
+                <Route
+                  path="/channels/:id/content"
+                  element={
+                    <Content
+                      key={id}
+                      channel={current}
+                      count={data.tracked_videos}
+                    />
+                  }
+                />
+              </>
+            )}
+            <Route path="*" element={<Navigate to="/channels" replace />} />
+          </Routes>
+        ) : (
+          !error && "Загрузка…"
+        )}
+      </main>
+    </div>
+  );
+}
+function App() {
+  const { data, error, isPending } = useQuery({
+    queryKey: ["session"],
+    queryFn: () => api<User | null>("/auth/me"),
+  });
+  const { pathname } = useLocation();
+  if (isPending) return null;
+  if (error)
+    return (
+      <p role="alert">
+        Сервер недоступен.{" "}
+        <button onClick={() => location.reload()}>Повторить</button>
+      </p>
+    );
+  if (data) return <Workspace user={data} />;
+  return <Auth key={pathname} register={pathname === "/register"} />;
+}
+document.documentElement.dataset.theme =
+  localStorage.getItem("theme") || "dark";
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={cache}>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </QueryClientProvider>,
+);
