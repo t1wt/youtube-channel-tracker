@@ -5,6 +5,8 @@ from urllib.parse import unquote, urlsplit
 
 import httpx
 
+from app import quota
+
 
 class YouTubeError(Exception):
     pass
@@ -31,11 +33,18 @@ def request(path, **params):
     key = os.getenv("YOUTUBE_API_KEY")
     if not key:
         raise YouTubeError("Не задан YOUTUBE_API_KEY")
+    bucket = "video_stats" if path == "videos:batchGetStats" else "general"
+    quota.reserve(bucket)
     try:
         response = httpx.get(
             "https://youtube.googleapis.com/youtube/v3/" + path,
             params=params, headers={"X-Goog-Api-Key": key}, timeout=10,
         )
+        if response.status_code in (403, 429):
+            errors = response.json().get("error", {}).get("errors", [])
+            if any(e.get("reason") in {"quotaExceeded", "dailyLimitExceeded"} for e in errors):
+                quota.exhausted(bucket)
+                raise quota.QuotaExceeded
         response.raise_for_status()
         return response.json()["items"]
     except (httpx.HTTPError, ValueError, KeyError) as exc:

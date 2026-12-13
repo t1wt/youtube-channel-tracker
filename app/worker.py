@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import youtube
+from app import quota, youtube
 from app.channels import save_channel
 from app.db import engine
 from app.models import (
@@ -86,6 +86,9 @@ def run_job(db, job, *args):
     try:
         job(db, *args)
         db.commit()
+    except quota.QuotaExceeded:
+        db.rollback()
+        log.warning("YouTube quota exhausted for %s", job.__name__)
     except Exception:
         db.rollback()
         log.exception("Failed to run %s", job.__name__)

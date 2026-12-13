@@ -1,8 +1,9 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.auth import router as auth_router
-from app.channels import router as channels_router
+from app import quota
+from app.auth import Database, router as auth_router
+from app.channels import CurrentUser, router as channels_router
 from app.videos import router as videos_router
 from app.youtube import YouTubeError
 
@@ -20,3 +21,13 @@ def youtube_error(request: Request, exc: YouTubeError):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.exception_handler(quota.QuotaExceeded)
+def quota_error(request: Request, exc: quota.QuotaExceeded):
+    return JSONResponse(status_code=429, content={"detail": "Исчерпана квота YouTube API"})
+
+
+@app.get("/quota")
+def get_quota(user: CurrentUser, db: Database):
+    return quota.usage(db)
