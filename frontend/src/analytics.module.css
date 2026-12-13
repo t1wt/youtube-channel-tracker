@@ -276,3 +276,37 @@ time {
   font-size: 13px;
   color: var(--chart);
 }
+.picker,
+.legend,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.picker {
+  margin: 24px 0;
+}
+.picker button {
+  padding: 7px 14px 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+}
+.picker button[aria-pressed="true"] {
+  border-color: var(--fg);
+  background: var(--hover);
+}
+.picker img {
+  height: 28px;
+  width: 28px;
+}
+.legend {
+  margin: 16px 22px 22px;
+  font-size: 13px;
+}
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}

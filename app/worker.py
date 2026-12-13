@@ -99,8 +99,9 @@ def run_job(db, job, *args):
         log.exception("Failed to run %s", job.__name__)
 
 
-def collect():
-    minute = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+def collect(minute=None):
+    if minute is None:
+        minute = datetime.now(timezone.utc).replace(second=0, microsecond=0)
     with Session(engine) as db:
         channels = dict(db.execute(
             select(Channel.id, Channel.uploads_playlist).join(TrackedChannel).distinct()
@@ -113,11 +114,22 @@ def collect():
         run_job(db, collect_videos, minute)
 
 
+def wait_for_minute(previous):
+    target = previous + timedelta(minutes=1)
+    while True:
+        now = datetime.now(timezone.utc)
+        delay = (target - now).total_seconds()
+        if delay <= 0:
+            return now.replace(second=0, microsecond=0)
+        time.sleep(delay)
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
+    minute = datetime.now(timezone.utc).replace(second=0, microsecond=0)
     while True:
         try:
-            collect()
+            collect(minute)
         except Exception:
             log.exception("Collection failed")
-        time.sleep(60 - time.time() % 60)
+        minute = wait_for_minute(minute)

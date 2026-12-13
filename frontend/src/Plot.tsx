@@ -14,12 +14,14 @@ echarts.use([
 
 type Values = Record<string, number | null>;
 export type Series = {
+  totals: Values;
   start: string;
   end: string;
   interval: "1m" | "1h" | "1d";
   points: {
     time: string;
     recorded_at: string;
+    partial: boolean;
     values: Values;
     changes: Values;
   }[];
@@ -30,16 +32,20 @@ export function Plot({
   label,
   changes,
   compact = false,
+  comparison,
 }: {
   series: Series;
   metric: string;
   label: string;
   changes: boolean;
   compact?: boolean;
+  comparison?: (Series & { title: string; color: string })[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mode = changes ? "changes" : "values";
-  const available = series.points.some((p) => p[mode][metric] != null);
+  const available = (comparison ?? [series]).some((line) =>
+    line.points.some((p) => p[mode][metric] != null),
+  );
   useEffect(() => {
     if (!ref.current || !available) return;
     const node = ref.current;
@@ -49,12 +55,15 @@ export function Plot({
       series.interval
     ];
     const length = Math.ceil((Date.parse(series.end) - start) / step);
-    const values = Array<number | null>(length).fill(null);
-    for (const point of series.points) {
-      const index = Math.round((Date.parse(point.time) - start) / step);
-      values[index] = point[mode][metric];
+    function samples(line: Series) {
+      const values = Array<number | null>(length).fill(null);
+      for (const point of line.points) {
+        const index = Math.round((Date.parse(point.time) - start) / step);
+        values[index] = point[mode][metric];
+      }
+      return values;
     }
-    const dates = values.map((_, i) => new Date(start + i * step));
+    const dates = Array.from({ length }, (_, i) => new Date(start + i * step));
     const shortDate = new Intl.DateTimeFormat(
       "ru-RU",
       series.interval === "1m"
@@ -96,7 +105,7 @@ export function Plot({
             type: "category",
             data: labels,
             show: !compact,
-            boundaryGap: changes,
+            boundaryGap: changes && !comparison,
             axisTick: { show: false },
             axisLine: { lineStyle: { color: color("line") } },
             axisLabel: { color: color("muted"), hideOverlap: true, margin: 15 },
@@ -113,21 +122,32 @@ export function Plot({
             },
             splitLine: { lineStyle: { color: color("line") } },
           },
-          series: [
-            {
-              name: label,
-              type: changes ? "bar" : "line",
-              data: values,
-              color: accent,
-              barMaxWidth: 36,
-              showAllSymbol: true,
-              symbol: "circle",
-              symbolSize: series.points.length > 50 ? 2 : 6,
-              lineStyle: { width: 2.5 },
-              areaStyle: changes ? undefined : { opacity: 0.09 },
-              itemStyle: { borderRadius: changes ? 2 : 0 },
-            },
-          ],
+          series: comparison
+            ? comparison.map((line) => ({
+                name: line.title,
+                type: "line",
+                data: samples(line),
+                color: line.color,
+                symbol: "circle",
+                symbolSize: line.points.length > 50 ? 2 : 6,
+                lineStyle: { width: 2.5 },
+              }))
+            : [
+                {
+                  name: label,
+                  type: changes ? "bar" : "line",
+                  data: samples(series),
+                  color: accent,
+                  barMaxWidth: 36,
+                  showAllSymbol: true,
+                  symbol: "circle",
+                  symbolSize: series.points.length > 50 ? 2 : 6,
+                  clip: false,
+                  lineStyle: { width: 2.5 },
+                  areaStyle: changes ? undefined : { opacity: 0.09 },
+                  itemStyle: { borderRadius: changes ? 2 : 0 },
+                },
+              ],
         },
         true,
       );
@@ -145,14 +165,10 @@ export function Plot({
       resize.disconnect();
       chart.dispose();
     };
-  }, [series, metric, label, mode, compact, changes, available]);
+  }, [series, metric, label, mode, compact, changes, available, comparison]);
   return (
-    <div
-      className={compact ? a.mini : a.plot}
-      role="img"
-      aria-label={label}
-      ref={ref}
-    >
+    <div className={compact ? a.mini : a.plot} role="img" aria-label={label}>
+      {available && <div ref={ref} style={{ width: "100%", height: "100%" }} />}
       {!available && (
         <p>
           {changes ? "Пока нет соседних замеров" : "Нет данных за этот период"}

@@ -60,31 +60,46 @@ def series(db, model, key, window):
     if start is None:
         start = db.scalar(select(func.min(stamp)).where(condition, stamp < end))
     result = {"start": start, "end": end, "interval": interval, "points": []}
+    result["totals"] = dict.fromkeys(fields)
     if start is None:
         return result
     if end - start > step * 10000:
         raise HTTPException(422, "Выберите более крупный интервал")
     bucket = func.date_bin(step, stamp, start).label("bucket")
+    first = (
+        select(model).where(condition, stamp >= start - step, stamp < end)
+        .order_by(stamp).limit(1)
+    )
     query = (
         select(bucket, model).where(condition, stamp >= start - step, stamp < end)
         .distinct(bucket).order_by(bucket, stamp.desc())
     )
+    baseline = db.scalar(first)
     previous = None
     previous_at = None
     for at, row in db.execute(query):
         if previous_at is not None and at - previous_at != step:
             previous = None
-        previous_at = at
         if at >= start:
+            partial = previous_at is None and baseline is not None and baseline.recorded_at < row.recorded_at
+            if partial:
+                previous = baseline
             values = {name: getattr(row, name) for name in fields}
             changes = {}
             for name, value in values.items():
                 old = getattr(previous, name, None)
                 changes[name] = value - old if value is not None and old is not None else None
+                initial = getattr(baseline, name, None)
+                if baseline and baseline.recorded_at < row.recorded_at:
+                    result["totals"][name] = value - initial if value is not None and initial is not None else None
             result["points"].append({
                 "time": at, "recorded_at": row.recorded_at, "values": values, "changes": changes,
+                "partial": partial,
             })
+        else:
+            baseline = row
         previous = row
+        previous_at = at
     return result
 
 

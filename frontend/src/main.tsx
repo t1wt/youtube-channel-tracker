@@ -31,6 +31,8 @@ import {
   ChartNoAxesCombined,
   History,
   ListVideo,
+  House,
+  Columns2,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import { api, cache, useData, type User, type Dashboard } from "./api";
@@ -39,6 +41,8 @@ import Artwork from "./Artwork";
 import s from "./style.module.css";
 
 import { HistoryPage, Metadata, VideoIdentity } from "./Details";
+import Home from "./Home";
+const Compare = lazy(() => import("./Compare"));
 const Analytics = lazy(() => import("./Analytics"));
 
 function Brand() {
@@ -82,7 +86,7 @@ function Auth({ register }: { register: boolean }) {
     onSuccess: (user) => {
       cache.removeQueries({ queryKey: ["data"] });
       cache.setQueryData(["session"], user);
-      navigate("/channels", { replace: true });
+      navigate("/", { replace: true });
     },
   });
   return (
@@ -246,10 +250,20 @@ function Workspace({ user }: { user: User }) {
           </>
         ) : (
           !id && (
-            <NavLink to="/channels" title="Каналы">
-              <PanelsTopLeft />
-              <span>Каналы</span>
-            </NavLink>
+            <>
+              <NavLink end to="/" title="Главная">
+                <House />
+                <span>Главная</span>
+              </NavLink>
+              <NavLink to="/channels" title="Каналы">
+                <PanelsTopLeft />
+                <span>Каналы</span>
+              </NavLink>
+              <NavLink to="/compare" title="Сравнение">
+                <Columns2 />
+                <span>Сравнение</span>
+              </NavLink>
+            </>
           )
         )}
         {data && (
@@ -267,6 +281,11 @@ function Workspace({ user }: { user: User }) {
         {data ? (
           <Suspense fallback="Загрузка…">
             <Routes>
+              <Route path="/" element={<Home dashboard={data} />} />
+              <Route
+                path="/compare"
+                element={<Compare channels={data.channels} />}
+              />
               <Route
                 path="/channels"
                 element={<Channels channels={data.channels} />}
@@ -317,7 +336,7 @@ function Workspace({ user }: { user: User }) {
                   />
                 </>
               )}
-              <Route path="*" element={<Navigate to="/channels" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         ) : (

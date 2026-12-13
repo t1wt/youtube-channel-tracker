@@ -56,7 +56,7 @@ function Live({
       .map((p) => p.changes[metric])
       .filter((n): n is number => n != null) || [];
   const hours = period === "48h";
-  const total = values.length ? values.reduce((sum, n) => sum + n, 0) : null;
+  const total = data?.totals[metric] ?? null;
   return (
     <section className={a.live}>
       <p>За {hours ? "48 часов" : "60 минут"}</p>
@@ -76,9 +76,16 @@ function Live({
         <span>{hours ? "−48 ч" : "−60 мин"}</span>
         <span>Сейчас</span>
       </div>
-      {values.length > 0 && values.length < (hours ? 48 : 60) && (
+      {data && (
         <small>
-          Есть данные за {values.length} {hours ? "ч" : "мин"}
+          {hours
+            ? data.points.some((p) => p.partial)
+              ? "Включён неполный час"
+              : "По часам"
+            : "Замеров: " +
+              data.points.length +
+              " из 60 · с изменениями: " +
+              values.filter((n) => n !== 0).length}
         </small>
       )}
     </section>

@@ -602,3 +602,13 @@ input[role="switch"]:checked:before {
     gap: 14px;
   }
 }
+.sectionTitle {
+  margin: 32px 0 16px;
+}
+.empty .external {
+  display: inline-flex;
+  margin-top: 18px;
+}
+.row + .table {
+  margin-top: 16px;
+}
