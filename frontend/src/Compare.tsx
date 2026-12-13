@@ -24,7 +24,6 @@ const metrics: Record<string, string> = {
   video_count: "Публикации",
 };
 const periods: Record<string, string> = {
-  "60m": "60 минут",
   "48h": "48 часов",
   "7d": "7 дней",
   "28d": "28 дней",

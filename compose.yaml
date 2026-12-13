@@ -15,6 +15,7 @@ services:
     build: .
     environment: &backend_env
       DATABASE_URL: postgresql+psycopg://tracker:tracker@postgres/tracker
+      TRACKING_LIMIT: ${TRACKING_LIMIT:-100}
       YOUTUBE_DAILY_LIMIT: ${YOUTUBE_DAILY_LIMIT:-10000}
       YOUTUBE_STATS_LIMIT: ${YOUTUBE_STATS_LIMIT:-10000}
       YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}

@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta, timezone
-from unittest.mock import Mock
 from uuid import uuid4
 
 import httpx
@@ -9,7 +8,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-from app import db, quota, worker
+from app import db, quota, sync, worker
 from app.main import app
 
 
@@ -71,7 +70,7 @@ def youtube(monkeypatch):
     return responses
 
 
-def test_track_channel_and_view_statistics(youtube, monkeypatch):
+def test_track_channel_and_view_statistics(youtube):
     client = login("alice")
     channel = {"channel": "@creator"}
     assert client.post("/channels", json=channel).status_code == 201
@@ -80,16 +79,15 @@ def test_track_channel_and_view_statistics(youtube, monkeypatch):
     assert [video["id"] for video in videos] == ["clip"]
 
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    clock = Mock()
-    monkeypatch.setattr(worker, "datetime", clock)
-    for minute, views in [(0, 100), (0, 101), (1, 109), (3, 124)]:
-        clock.now.return_value = start + timedelta(minutes=minute)
+    for minute, views in [(0, 100), (0, 101), (60, 109), (180, 124)]:
         youtube["videos:batchGetStats"][0]["statistics"]["viewCount"] = str(views)
-        worker.collect()
+        worker.collect(start + timedelta(minutes=minute))
 
-    params = {"start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()}
+    params = {"start": start.isoformat(), "end": (start + timedelta(hours=4)).isoformat()}
     stats = client.get("/videos/clip/statistics", params=params).json()
-    assert stats["interval"] == "1m"
+    assert stats["interval"] == "1h"
+    assert client.get("/videos/clip/statistics?period=60m").status_code == 422
+    assert client.get("/videos/clip/statistics?interval=1m").status_code == 422
     assert [p["values"]["views"] for p in stats["points"]] == [100, 109, 124]
     assert [p["changes"]["views"] for p in stats["points"]] == [None, 9, None]
     assert stats["points"][0]["values"]["comments"] is None
@@ -158,7 +156,7 @@ def test_channel_history_includes_video_changes_on_request(youtube):
     client = login("alice")
     assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
     youtube["channels"][0]["snippet"]["title"] = "New name"
-    worker.collect()
+    worker.collect(datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0))
     youtube["videos"].clear()
     youtube["videos:batchGetStats"].clear()
     worker.collect()
@@ -173,3 +171,47 @@ def test_channel_history_includes_video_changes_on_request(youtube):
     assert client.get(path, params={"include_videos": True, "before": rows[0]["id"]}).json() == rows[1:]
     assert client.get(path, params={"end": rows[1]["changed_at"]}).json() == []
     assert login("bob").get(path + "?include_videos=true").status_code == 404
+
+
+def test_tracked_views(youtube):
+    client = login("alice")
+    channel = {"channel": "@creator"}
+    assert client.post("/channels", json=channel).status_code == 201
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    worker.collect(now - timedelta(minutes=10))
+    youtube["videos:batchGetStats"][0]["statistics"]["viewCount"] = "107"
+    worker.collect(now - timedelta(minutes=5))
+    path = "/channels/channel/tracked-views"
+    assert client.get(path).json()["totals"]["views"] == 7
+    other = login("bob")
+    assert other.get(path).status_code == 404
+    assert other.post("/channels", json=channel).status_code == 201
+    assert client.delete("/videos/clip/tracking").status_code == 204
+    assert client.get(path).json()["points"] == []
+    assert other.get(path).json()["totals"]["views"] == 7
+
+
+def test_tracking_limit(youtube, monkeypatch):
+    monkeypatch.setattr(sync, "TRACKING_LIMIT", 100)
+    monkeypatch.setitem(quota.limits, "general", 110)
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    for i in range(1, 101):
+        youtube["videos"][0]["id"] = str(i)
+        response = client.put(f"/videos/{i}/tracking")
+        assert response.status_code == (204 if i < 100 else 409)
+    assert client.get("/dashboard").json()["tracked_videos"] == 100
+    monkeypatch.setattr(sync, "TRACKING_LIMIT", 0)
+    assert client.put("/videos/100/tracking").status_code == 204
+    assert client.get("/dashboard").json()["tracked_videos"] == 101
+
+
+def test_collection_schedule(youtube):
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    start = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    for minute in [5, 10, 15]:
+        worker.collect(start + timedelta(minutes=minute))
+    usage = client.get("/quota").json()["buckets"]
+    assert usage["video_stats"]["used"] == 3
+    assert usage["general"]["used"] == 3 + 3 + 1 + 1

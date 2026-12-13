@@ -6,28 +6,28 @@ from pydantic import AwareDatetime
 from sqlalchemy import func, select
 
 from app.auth import Database
-from app.channels import owned_channel
-from app.models import Channel, ChannelSnapshot, VideoSnapshot
+from app.channels import CurrentUser, owned_channel
+from app.models import Channel, ChannelSnapshot, TrackedVideo, Video, VideoSnapshot
 from app.videos import get_video
 
 router = APIRouter(tags=["statistics"])
 periods = {
-    "60m": timedelta(minutes=60), "48h": timedelta(hours=48),
+    "48h": timedelta(hours=48),
     "7d": timedelta(days=7), "28d": timedelta(days=28), "30d": timedelta(days=30),
     "90d": timedelta(days=90), "365d": timedelta(days=365),
 }
-steps = {"1m": timedelta(minutes=1), "1h": timedelta(hours=1), "1d": timedelta(days=1)}
+steps = {"1h": timedelta(hours=1), "1d": timedelta(days=1)}
 
 
 def time_range(
-    period: Literal["60m", "48h", "7d", "28d", "30d", "90d", "365d", "all"] = "48h",
-    interval: Literal["1m", "1h", "1d"] | None = None,
+    period: Literal["48h", "7d", "28d", "30d", "90d", "365d", "all"] = "48h",
+    interval: Literal["1h", "1d"] | None = None,
     start: AwareDatetime | None = None, end: AwareDatetime | None = None,
 ):
     if (start is None) != (end is None):
         raise HTTPException(422, "Укажите обе границы периода")
     if end is None:
-        end = datetime.now(timezone.utc).replace(second=0, microsecond=0) + steps["1m"]
+        end = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
         if period != "all":
             start = end - periods[period]
     else:
@@ -36,11 +36,7 @@ def time_range(
         if start >= end:
             raise HTTPException(422, "Начало периода должно быть раньше конца")
     if interval is None:
-        interval = "1d"
-        if start and end - start <= periods["60m"]:
-            interval = "1m"
-        elif start and end - start <= periods["48h"]:
-            interval = "1h"
+        interval = "1h" if start and end - start <= periods["48h"] else "1d"
     return start, end, interval
 
 
@@ -111,3 +107,39 @@ def channel_stats(channel: Annotated[Channel, Depends(owned_channel)], db: Datab
 @router.get("/videos/{video_id}/statistics")
 def video_stats(video: Annotated[dict, Depends(get_video)], db: Database, window: Window):
     return series(db, VideoSnapshot, video["id"], window)
+
+
+@router.get("/channels/{channel_id}/tracked-views")
+def tracked_views(channel: Annotated[Channel, Depends(owned_channel)], user: CurrentUser, db: Database):
+    start, end, interval = time_range("48h")
+    step = steps[interval]
+    stamp = VideoSnapshot.recorded_at
+    by_video = {"partition_by": VideoSnapshot.video_id, "order_by": stamp}
+    samples = (
+        select(
+            stamp.label("at"),
+            func.lag(stamp).over(**by_video).label("previous"),
+            (VideoSnapshot.views - func.lag(VideoSnapshot.views).over(**by_video)).label("delta"),
+        )
+        .join(Video, Video.id == VideoSnapshot.video_id)
+        .join(TrackedVideo, TrackedVideo.video_id == Video.id)
+        .where(
+            TrackedVideo.user_id == user.id, Video.channel_id == channel.id,
+            stamp >= start - step, stamp < end,
+        ).subquery()
+    )
+    bucket = func.date_bin(step, samples.c.at, start)
+    hourly = (
+        select(bucket, func.max(samples.c.at), func.sum(samples.c.delta))
+        .where(samples.c.at >= start, samples.c.at - samples.c.previous <= step)
+        .group_by(bucket).order_by(bucket)
+    )
+    points = [
+        {"time": at, "recorded_at": last, "changes": {"views": int(delta)}, "values": {}}
+        for at, last, delta in db.execute(hourly)
+    ]
+    total = sum(point["changes"]["views"] for point in points) if points else None
+    return {
+        "start": start, "end": end, "interval": interval,
+        "points": points, "totals": {"views": total},
+    }

@@ -269,8 +269,13 @@ function Workspace({ user }: { user: User }) {
         {data && (
           <div className={s.limit}>
             <span>Подробное отслеживание</span>
-            <strong>{data.tracked_videos} из 50</strong>
-            <progress value={data.tracked_videos} max={50} />
+            <strong>
+              {data.tracked_videos}
+              {data.tracking_limit > 0 && " из " + data.tracking_limit}
+            </strong>
+            {data.tracking_limit > 0 && (
+              <progress value={data.tracked_videos} max={data.tracking_limit} />
+            )}
           </div>
         )}
       </aside>
@@ -326,13 +331,7 @@ function Workspace({ user }: { user: User }) {
                   />
                   <Route
                     path="/channels/:id/content"
-                    element={
-                      <Content
-                        key={id}
-                        channel={current}
-                        count={data.tracked_videos}
-                      />
-                    }
+                    element={<Content key={id} channel={current} />}
                   />
                 </>
               )}

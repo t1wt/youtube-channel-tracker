@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, true
 
-from app import youtube
+from app import sync, youtube
 from app.auth import Database
 from app.channels import CurrentUser, lock_user, owned_channel
 from app.models import Channel, TrackedChannel, TrackedVideo, Video, VideoSnapshot
@@ -97,7 +97,7 @@ def track(video_id: str, user: CurrentUser, db: Database, channel_id: str | None
     track_videos(db, user.id, [video_id])
     db.flush()
     if not db.get(TrackedVideo, (user.id, video_id)):
-        raise HTTPException(409, "Уже отслеживается 50 видео")
+        raise HTTPException(409, f"Уже отслеживается {sync.TRACKING_LIMIT} видео")
     db.commit()
 
 

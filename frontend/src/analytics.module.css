@@ -63,7 +63,6 @@
 .period span,
 .caption,
 .live > div:last-of-type,
-.live small,
 .details p,
 time,
 .diff small {
@@ -131,10 +130,6 @@ time,
 .live {
   padding-top: 16px;
 }
-.live + .live {
-  margin-top: 16px;
-  border-top: 1px solid var(--line);
-}
 .live strong {
   font-size: 23px;
 }
@@ -144,12 +139,8 @@ time,
 .live > div:last-of-type {
   justify-content: space-between;
 }
-.live small {
-  display: block;
-  margin-top: 3px;
-}
 .mini {
-  height: 88px;
+  height: 210px;
   margin: 6px 0;
 }
 .summary {
@@ -240,17 +231,8 @@ time {
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .side {
-    display: grid;
-    gap: 16px;
-    grid-template-columns: 1fr 1fr;
-  }
-  .side h2 {
-    grid-column: 1/-1;
-  }
-  .live + .live {
-    border: 0;
-    margin: 0;
+  .mini {
+    height: 140px;
   }
 }
 @media (max-width: 720px) {
@@ -271,11 +253,6 @@ time {
   }
 }
 
-.zoom {
-  margin: 0 22px;
-  font-size: 13px;
-  color: var(--chart);
-}
 .picker,
 .legend,
 .legend span {

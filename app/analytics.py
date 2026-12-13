@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select, true
 
+from app import sync
 from app.auth import Database
 from app.channels import CurrentUser, user_channels
 from app.models import Channel, ChannelSnapshot, TrackedChannel, TrackedVideo, Video
@@ -34,6 +35,7 @@ def dashboard(user: CurrentUser, db: Database):
     channels = [dict(row) for row in db.execute(query).mappings()]
     return {
         "channels": channels,
+        "tracking_limit": sync.TRACKING_LIMIT,
         "tracked_channels": len(channels),
         "tracked_videos": sum(row["tracked_videos"] for row in channels),
     }

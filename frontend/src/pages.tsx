@@ -305,13 +305,7 @@ export function Overview({ channel: c }: { channel: Channel }) {
   );
 }
 const kinds = { video: "Видео", short: "Shorts", live: "Трансляции" };
-export function Content({
-  channel,
-  count,
-}: {
-  channel: Channel;
-  count: number;
-}) {
+export function Content({ channel }: { channel: Channel }) {
   const [kind, select] = useState("video");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
@@ -406,7 +400,7 @@ export function Content({
           <option value="false">Обычное отслеживание</option>
         </select>
         <span className={s.spacer} />
-        <span>{count} из 50</span>
+        <span>Отслеживается на канале: {channel.tracked_videos}</span>
       </div>
       {!adding && toggle.error && <p role="alert">{toggle.error.message}</p>}
       <div className={s.table}>

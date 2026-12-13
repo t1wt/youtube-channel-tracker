@@ -42,3 +42,13 @@ def test_batching_skips_duplicates_and_missing_videos(monkeypatch):
 ])
 def test_duration(duration, seconds):
     assert duration_seconds(duration) == seconds
+
+
+def test_initial_uploads_follow_next_page(monkeypatch):
+    request = Mock(side_effect=[
+        {"items": [{"contentDetails": {"videoId": "a"}}], "nextPageToken": "next"},
+        {"items": [{"contentDetails": {"videoId": "b"}}]},
+    ])
+    monkeypatch.setattr(youtube, "request_page", request)
+    assert youtube.uploads("playlist", pages=2) == ["a", "b"]
+    assert request.call_args.kwargs["pageToken"] == "next"

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -72,14 +72,8 @@ class TrackedChannel(Base):
 
 class TrackedVideo(Base):
     __tablename__ = "tracked_videos"
-    __table_args__ = (
-        CheckConstraint("slot BETWEEN 1 AND 50", name="video_slot_range"),
-        UniqueConstraint("user_id", "slot"),
-    )
-
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"), primary_key=True)
-    slot: Mapped[int]
 
 
 class ChannelSnapshot(Base):

@@ -39,28 +39,12 @@ function day(offset = 0) {
     String(now.getDate()).padStart(2, "0"),
   ].join("-");
 }
-function Live({
-  path,
-  period,
-  metric,
-}: {
-  path: string;
-  period: "48h" | "60m";
-  metric: string;
-}) {
-  const { data, error } = useData<Series>(
-    path + "/statistics?period=" + period,
-  );
-  const values =
-    data?.points
-      .map((p) => p.changes[metric])
-      .filter((n): n is number => n != null) || [];
-  const hours = period === "48h";
-  const total = data?.totals[metric] ?? null;
+function Live({ path, metric }: { path: string; metric: string }) {
+  const { data, error } = useData<Series>(path);
   return (
     <section className={a.live}>
-      <p>За {hours ? "48 часов" : "60 минут"}</p>
-      <strong>{number(total)}</strong>
+      <p>За 48 часов</p>
+      <strong>{number(data?.totals[metric])}</strong>
       {data ? (
         <Plot
           compact
@@ -73,21 +57,9 @@ function Live({
         <p>{error?.message || "Загрузка…"}</p>
       )}
       <div>
-        <span>{hours ? "−48 ч" : "−60 мин"}</span>
+        <span>−48 ч</span>
         <span>Сейчас</span>
       </div>
-      {data && (
-        <small>
-          {hours
-            ? data.points.some((p) => p.partial)
-              ? "Включён неполный час"
-              : "По часам"
-            : "Замеров: " +
-              data.points.length +
-              " из 60 · с изменениями: " +
-              values.filter((n) => n !== 0).length}
-        </small>
-      )}
     </section>
   );
 }
@@ -178,14 +150,10 @@ function Panel({ channel, video }: { channel: Channel; video?: Video }) {
   const [step, setStep] = useState("1d");
   const start = period === "custom" ? from : day(1 - Number(period));
   const end = period === "custom" ? to : day();
-  const minutes =
-    (Date.parse(boundary(end, true)) - Date.parse(boundary(start))) / 60000;
-  const canShowMinutes = minutes <= 10000;
-  const canShowHours = minutes <= 10000 * 60;
-  const interval =
-    (step === "1m" && !canShowMinutes) || (step === "1h" && !canShowHours)
-      ? "1d"
-      : step;
+  const hours =
+    (Date.parse(boundary(end, true)) - Date.parse(boundary(start))) / 3600000;
+  const canShowHours = hours <= 10000;
+  const interval = step === "1h" && !canShowHours ? "1d" : step;
   const params = new URLSearchParams({
     start: boundary(start),
     end: boundary(end, true),
@@ -279,7 +247,6 @@ function Panel({ channel, video }: { channel: Channel; video?: Video }) {
             >
               <option value="1d">По дням</option>
               {canShowHours && <option value="1h">По часам</option>}
-              {canShowMinutes && <option value="1m">По минутам</option>}
             </select>
           </div>
           {data ? (
@@ -292,21 +259,6 @@ function Panel({ channel, video }: { channel: Channel; video?: Video }) {
           ) : (
             <p className={a.blank}>{error?.message || "Загрузка…"}</p>
           )}
-          {data?.points.length === 1 && interval === "1d" && (
-            <button
-              className={a.zoom}
-              onClick={() => {
-                const dayOfSample = new Date(data.points[0].recorded_at);
-                const selected = dayOfSample.toLocaleDateString("sv-SE");
-                setFrom(selected);
-                setTo(selected);
-                setPeriod("custom");
-                setStep("1m");
-              }}
-            >
-              Посмотреть этот день по минутам →
-            </button>
-          )}
           <p className={a.caption}>
             {last
               ? "Последний замер за период · " +
@@ -316,8 +268,10 @@ function Panel({ channel, video }: { channel: Channel; video?: Video }) {
         </section>
         <section className={a.side}>
           <h2>{metrics[liveMetric]}</h2>
-          <Live path={path} metric={liveMetric} period="48h" />
-          <Live path={path} metric={liveMetric} period="60m" />
+          <Live
+            path={path + (video ? "/statistics?period=48h" : "/tracked-views")}
+            metric={liveMetric}
+          />
         </section>
       </div>
       {!video && <Summary channel={channel} />}

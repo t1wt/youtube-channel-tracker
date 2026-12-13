@@ -54,11 +54,6 @@ def discover(db, channel_id, playlist):
 
 def collect_videos(db, minute):
     ids = set(db.scalars(select(TrackedVideo.video_id).distinct()))
-    ordinary = db.scalars(
-        select(Video.id).join(TrackedChannel, Video.channel_id == TrackedChannel.channel_id)
-        .where(Video.updated_at <= minute - timedelta(hours=1), Video.id.not_in(ids))
-        .distinct().order_by(Video.id).limit(50)
-    ).all()
     items = youtube.video_stats(ids)
     rows = []
     for key, item in items.items():
@@ -71,15 +66,23 @@ def collect_videos(db, minute):
         db.execute(insert(VideoSnapshot).values(rows).on_conflict_do_nothing())
     db.commit()
 
-    stale = set(db.scalars(select(Video.id).where(
-        Video.id.in_(ids), (Video.updated_at <= minute - timedelta(minutes=15))
-        | (~Video.available & Video.id.in_(items.keys())),
-    )))
-    refresh = stale | (ids - items.keys()) | set(ordinary)
+    refresh = ids - items.keys()
+    if minute.minute % 15 == 0:
+        refresh.update(ids)
+    else:
+        refresh.update(db.scalars(select(Video.id).where(
+            Video.id.in_(items.keys()), ~Video.available,
+        )))
+    if minute.minute == 0:
+        refresh.update(db.scalars(
+            select(Video.id).join(TrackedChannel, Video.channel_id == TrackedChannel.channel_id)
+            .where(Video.id.not_in(ids))
+            .distinct()
+        ))
     if not refresh:
         return
     details = youtube.videos(refresh)
-    save_videos(db, list(details.values()))
+    save_videos(db, list(details.values()), snapshot=False)
     missing = refresh - details.keys()
     if missing:
         db.execute(update(Video).where(Video.id.in_(missing)).values(
@@ -108,14 +111,15 @@ def collect(minute=None):
         ).all())
         if not channels:
             return
-        run_job(db, collect_channels, channels, minute)
+        if minute.minute % 15 == 0:
+            run_job(db, collect_channels, channels, minute)
         for channel_id, playlist in channels.items():
             run_job(db, discover, channel_id, playlist)
         run_job(db, collect_videos, minute)
 
 
-def wait_for_minute(previous):
-    target = previous + timedelta(minutes=1)
+def wait_for_collection(previous):
+    target = previous + timedelta(minutes=5 - previous.minute % 5)
     while True:
         now = datetime.now(timezone.utc)
         delay = (target - now).total_seconds()
@@ -132,4 +136,4 @@ if __name__ == "__main__":
             collect(minute)
         except Exception:
             log.exception("Collection failed")
-        minute = wait_for_minute(minute)
+        minute = wait_for_collection(minute)

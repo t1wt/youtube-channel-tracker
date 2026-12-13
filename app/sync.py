@@ -1,3 +1,4 @@
+import os
 import re
 from datetime import datetime, timezone
 
@@ -6,6 +7,9 @@ from sqlalchemy.dialects.postgresql import insert
 
 from app import youtube
 from app.models import TrackedVideo, Video, VideoSnapshot
+
+
+TRACKING_LIMIT = int(os.getenv("TRACKING_LIMIT", "0"))
 
 
 def thumbnail(snippet):
@@ -37,7 +41,7 @@ def video_kind(item, seconds):
     return "video"
 
 
-def save_videos(db, items):
+def save_videos(db, items, *, snapshot=True):
     if not items:
         return
     now = datetime.now(timezone.utc)
@@ -57,6 +61,8 @@ def save_videos(db, items):
     fields = {key: stmt.excluded[key] for key in rows[0] if key != "id"}
     db.execute(stmt.on_conflict_do_update(index_elements=[Video.id], set_=fields))
 
+    if not snapshot:
+        return
     snapshots = []
     for item in items:
         stats = item.get("statistics", {})
@@ -71,17 +77,20 @@ def save_videos(db, items):
 
 
 def recent_videos(channel):
-    ids = youtube.uploads(channel["contentDetails"]["relatedPlaylists"]["uploads"])
+    playlist = channel["contentDetails"]["relatedPlaylists"]["uploads"]
+    ids = youtube.uploads(playlist, pages=max(1, (TRACKING_LIMIT + 49) // 50))
     videos = youtube.videos(ids)
     return [videos[key] for key in ids if key in videos
             and videos[key]["snippet"]["channelId"] == channel["id"]]
 
 
 def track_videos(db, user_id, ids):
-    links = db.scalars(select(TrackedVideo).where(TrackedVideo.user_id == user_id)).all()
-    tracked = {link.video_id for link in links}
-    occupied = {link.slot for link in links}
-    free = (slot for slot in range(1, 51) if slot not in occupied)
-    pending = (key for key in dict.fromkeys(ids) if key not in tracked)
-    for slot, video_id in zip(free, pending):
-        db.add(TrackedVideo(user_id=user_id, video_id=video_id, slot=slot))
+    tracked = set(db.scalars(
+        select(TrackedVideo.video_id).where(TrackedVideo.user_id == user_id)
+    ))
+    for video_id in ids:
+        if TRACKING_LIMIT and len(tracked) >= TRACKING_LIMIT:
+            break
+        if video_id not in tracked:
+            db.add(TrackedVideo(user_id=user_id, video_id=video_id))
+            tracked.add(video_id)

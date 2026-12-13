@@ -29,7 +29,7 @@ def channel_filter(value):
     raise ValueError
 
 
-def request(path, **params):
+def request_page(path, **params):
     key = os.getenv("YOUTUBE_API_KEY")
     if not key:
         raise YouTubeError("Не задан YOUTUBE_API_KEY")
@@ -46,9 +46,13 @@ def request(path, **params):
                 quota.exhausted(bucket)
                 raise quota.QuotaExceeded
         response.raise_for_status()
-        return response.json()["items"]
+        return response.json()
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise YouTubeError(f"Ошибка YouTube API при запросе {path}") from exc
+
+
+def request(path, **params):
+    return request_page(path, **params)["items"]
 
 
 def find_channel(value):
@@ -68,9 +72,16 @@ def channels(ids):
     return by_ids("channels", ids, "snippet,contentDetails,statistics")
 
 
-def uploads(playlist):
-    items = request("playlistItems", playlistId=playlist, part="contentDetails", maxResults=50)
-    return [item["contentDetails"]["videoId"] for item in items]
+def uploads(playlist, pages=1):
+    ids = []
+    params = {"playlistId": playlist, "part": "contentDetails", "maxResults": 50}
+    for _ in range(pages):
+        page = request_page("playlistItems", **params)
+        ids.extend(item["contentDetails"]["videoId"] for item in page["items"])
+        if not page.get("nextPageToken"):
+            break
+        params["pageToken"] = page["nextPageToken"]
+    return ids
 
 
 def videos(ids):

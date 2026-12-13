@@ -17,11 +17,10 @@ export type Series = {
   totals: Values;
   start: string;
   end: string;
-  interval: "1m" | "1h" | "1d";
+  interval: "1h" | "1d";
   points: {
     time: string;
     recorded_at: string;
-    partial: boolean;
     values: Values;
     changes: Values;
   }[];
@@ -51,9 +50,7 @@ export function Plot({
     const node = ref.current;
     const chart = echarts.init(node);
     const start = Date.parse(series.start);
-    const step = { "1m": 60000, "1h": 3600000, "1d": 86400000 }[
-      series.interval
-    ];
+    const step = { "1h": 3600000, "1d": 86400000 }[series.interval];
     const length = Math.ceil((Date.parse(series.end) - start) / step);
     function samples(line: Series) {
       const values = Array<number | null>(length).fill(null);
@@ -64,18 +61,13 @@ export function Plot({
       return values;
     }
     const dates = Array.from({ length }, (_, i) => new Date(start + i * step));
-    const shortDate = new Intl.DateTimeFormat(
-      "ru-RU",
-      series.interval === "1m"
+    const shortDate = new Intl.DateTimeFormat("ru-RU", {
+      day: "numeric",
+      month: "short",
+      ...(series.interval === "1h"
         ? { hour: "2-digit", minute: "2-digit" }
-        : {
-            day: "numeric",
-            month: "short",
-            ...(series.interval === "1h"
-              ? { hour: "2-digit", minute: "2-digit" }
-              : {}),
-          },
-    );
+        : {}),
+    });
     const compactNumber = new Intl.NumberFormat("ru-RU", {
       notation: "compact",
       maximumFractionDigits: 2,
@@ -139,6 +131,7 @@ export function Plot({
                   data: samples(series),
                   color: accent,
                   barMaxWidth: 36,
+                  barMinHeight: compact ? 2 : 0,
                   showAllSymbol: true,
                   symbol: "circle",
                   symbolSize: series.points.length > 50 ? 2 : 6,

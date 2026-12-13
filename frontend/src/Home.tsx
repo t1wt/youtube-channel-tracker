@@ -38,7 +38,7 @@ export default function Home({ dashboard }: { dashboard: Dashboard }) {
               Каналы<strong>{channels.length}</strong>
             </div>
             <div>
-              Подробное отслеживание<strong>{tracked_videos} из 50</strong>
+              Подробное отслеживание<strong>{tracked_videos}</strong>
             </div>
             <div>
               Последний замер
