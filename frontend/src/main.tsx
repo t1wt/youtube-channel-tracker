@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -28,12 +28,18 @@ import {
   Clapperboard,
   PanelsTopLeft,
   AudioLines,
+  ChartNoAxesCombined,
+  History,
+  ListVideo,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import { api, cache, useData, type User, type Dashboard } from "./api";
 import { Channels, Overview, Content, Avatar } from "./pages";
 import Artwork from "./Artwork";
 import s from "./style.module.css";
+
+import { HistoryPage, Metadata, VideoIdentity } from "./Details";
+const Analytics = lazy(() => import("./Analytics"));
 
 function Brand() {
   return (
@@ -158,6 +164,9 @@ function Workspace({ user }: { user: User }) {
   const navigate = useNavigate();
   const id = useMatch("/channels/:id/*")?.params.id;
   const { data, error } = useData<Dashboard>("/dashboard");
+  const videoId = useMatch("/channels/:id/videos/:videoId/*")?.params.videoId;
+  const channelPath = "/channels/" + id;
+  const base = videoId ? channelPath + "/videos/" + videoId : channelPath;
   const current = data?.channels.find((c) => c.id === id);
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", "POST"),
@@ -192,24 +201,47 @@ function Workspace({ user }: { user: User }) {
       </header>
       <aside>
         {id && (
-          <Link to="/channels" title="Все каналы">
+          <Link
+            to={videoId ? channelPath + "/content" : "/channels"}
+            title={videoId ? "Контент" : "Все каналы"}
+          >
             <ArrowLeft />
-            <span>Все каналы</span>
+            <span>{videoId ? "Контент" : "Все каналы"}</span>
           </Link>
         )}
         {current ? (
           <>
-            <div className={s.identity}>
-              <Avatar channel={current} />
-              <span>{current.title}</span>
-            </div>
-            <NavLink end to={"/channels/" + id} title="Обзор">
-              <LayoutDashboard />
-              <span>Обзор</span>
+            {videoId ? (
+              <VideoIdentity id={videoId} />
+            ) : (
+              <>
+                <div className={s.identity}>
+                  <Avatar channel={current} />
+                  <span>{current.title}</span>
+                </div>
+                <NavLink end to={"/channels/" + id} title="Обзор">
+                  <LayoutDashboard />
+                  <span>Обзор</span>
+                </NavLink>
+                <NavLink to={"/channels/" + id + "/content"} title="Контент">
+                  <Clapperboard />
+                  <span>Контент</span>
+                </NavLink>
+              </>
+            )}
+            <NavLink to={base + "/analytics"} title="Аналитика">
+              <ChartNoAxesCombined />
+              <span>Аналитика</span>
             </NavLink>
-            <NavLink to={"/channels/" + id + "/content"} title="Контент">
-              <Clapperboard />
-              <span>Контент</span>
+            {videoId && (
+              <NavLink to={base + "/metadata"} title="Метаданные">
+                <ListVideo />
+                <span>Метаданные</span>
+              </NavLink>
+            )}
+            <NavLink to={base + "/history"} title="История изменений">
+              <History />
+              <span>История изменений</span>
             </NavLink>
           </>
         ) : (
@@ -233,31 +265,61 @@ function Workspace({ user }: { user: User }) {
           <p role="alert">{(error || logout.error)?.message}</p>
         )}
         {data ? (
-          <Routes>
-            <Route
-              path="/channels"
-              element={<Channels channels={data.channels} />}
-            />
-            {current && (
-              <>
-                <Route
-                  path="/channels/:id"
-                  element={<Overview key={id} channel={current} />}
-                />
-                <Route
-                  path="/channels/:id/content"
-                  element={
-                    <Content
-                      key={id}
-                      channel={current}
-                      count={data.tracked_videos}
+          <Suspense fallback="Загрузка…">
+            <Routes>
+              <Route
+                path="/channels"
+                element={<Channels channels={data.channels} />}
+              />
+              {current && (
+                <>
+                  <Route
+                    path={base + "/analytics"}
+                    element={
+                      <Analytics
+                        key={base}
+                        channel={current}
+                        videoId={videoId}
+                      />
+                    }
+                  />
+                  <Route
+                    path={base + "/history"}
+                    element={
+                      <HistoryPage
+                        key={base}
+                        channel={current}
+                        videoId={videoId}
+                      />
+                    }
+                  />
+                  {videoId && (
+                    <Route
+                      path={base + "/metadata"}
+                      element={
+                        <Metadata key={base} channel={current} id={videoId} />
+                      }
                     />
-                  }
-                />
-              </>
-            )}
-            <Route path="*" element={<Navigate to="/channels" replace />} />
-          </Routes>
+                  )}
+                  <Route
+                    path="/channels/:id"
+                    element={<Overview key={id} channel={current} />}
+                  />
+                  <Route
+                    path="/channels/:id/content"
+                    element={
+                      <Content
+                        key={id}
+                        channel={current}
+                        count={data.tracked_videos}
+                      />
+                    }
+                  />
+                </>
+              )}
+              <Route path="*" element={<Navigate to="/channels" replace />} />
+            </Routes>
+          </Suspense>
         ) : (
           !error && "Загрузка…"
         )}

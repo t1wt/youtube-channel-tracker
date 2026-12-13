@@ -233,7 +233,7 @@ export function Channels({ channels }: { channels: Channel[] }) {
     </>
   );
 }
-function Thumbnail({ video: v }: { video: Video }) {
+export function Thumbnail({ video: v }: { video: Video }) {
   const seconds = v.duration_seconds;
   const time = seconds
     ? new Date(seconds * 1000)
@@ -241,18 +241,16 @@ function Thumbnail({ video: v }: { video: Video }) {
         .slice(seconds >= 3600 ? 11 : 14, 19)
     : "";
   return (
-    <a
+    <Link
       className={s.item}
-      href={"https://www.youtube.com/watch?v=" + v.id}
-      target="_blank"
-      rel="noreferrer"
+      to={"/channels/" + v.channel_id + "/videos/" + v.id + "/analytics"}
     >
       <div className={s.thumb}>
         {v.thumbnail_url && <img src={v.thumbnail_url} alt="" />}
         {time && <small>{time}</small>}
       </div>
       <span>{v.title}</span>
-    </a>
+    </Link>
   );
 }
 export function Overview({ channel: c }: { channel: Channel }) {

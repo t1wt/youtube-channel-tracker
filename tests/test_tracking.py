@@ -152,3 +152,24 @@ def test_channel_content_and_tracking_modes(youtube):
     assert client.get(path + "?tracked=false").json()[0]["id"] == "clip"
     assert client.put("/videos/clip/tracking?channel_id=channel").status_code == 204
     assert client.get(path + "?tracked=false").json() == []
+
+
+def test_channel_history_includes_video_changes_on_request(youtube):
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    youtube["channels"][0]["snippet"]["title"] = "New name"
+    worker.collect()
+    youtube["videos"].clear()
+    youtube["videos:batchGetStats"].clear()
+    worker.collect()
+
+    path = "/channels/channel/history"
+    assert [row["entity"] for row in client.get(path).json()] == ["channels"]
+    rows = client.get(path, params={"include_videos": True}).json()
+    assert [row["entity"] for row in rows] == ["videos", "channels"]
+    assert rows[0]["video_title"] == "Clip"
+    assert rows[0]["changes"]["available"] == {"old": True, "new": False}
+    assert client.get(path + "?include_videos=true&field=title").json() == rows[1:]
+    assert client.get(path, params={"include_videos": True, "before": rows[0]["id"]}).json() == rows[1:]
+    assert client.get(path, params={"end": rows[1]["changed_at"]}).json() == []
+    assert login("bob").get(path + "?include_videos=true").status_code == 404

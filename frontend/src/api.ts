@@ -18,6 +18,11 @@ export type Channel = {
 };
 export type Dashboard = { channels: Channel[]; tracked_videos: number };
 export type Video = {
+  channel_id: string;
+  tags: string[] | null;
+  category_id: string | null;
+  description: string;
+  updated_at: string;
   id: string;
   title: string;
   thumbnail_url: string | null;
