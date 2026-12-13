@@ -1,0 +1,98 @@
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import AwareDatetime
+from sqlalchemy import func, select
+
+from app.auth import Database
+from app.channels import owned_channel
+from app.models import Channel, ChannelSnapshot, VideoSnapshot
+from app.videos import get_video
+
+router = APIRouter(tags=["statistics"])
+periods = {
+    "60m": timedelta(minutes=60), "48h": timedelta(hours=48),
+    "7d": timedelta(days=7), "28d": timedelta(days=28), "30d": timedelta(days=30),
+    "90d": timedelta(days=90), "365d": timedelta(days=365),
+}
+steps = {"1m": timedelta(minutes=1), "1h": timedelta(hours=1), "1d": timedelta(days=1)}
+
+
+def time_range(
+    period: Literal["60m", "48h", "7d", "28d", "30d", "90d", "365d", "all"] = "48h",
+    interval: Literal["1m", "1h", "1d"] | None = None,
+    start: AwareDatetime | None = None, end: AwareDatetime | None = None,
+):
+    if (start is None) != (end is None):
+        raise HTTPException(422, "Укажите обе границы периода")
+    if end is None:
+        end = datetime.now(timezone.utc).replace(second=0, microsecond=0) + steps["1m"]
+        if period != "all":
+            start = end - periods[period]
+    else:
+        start = start.astimezone(timezone.utc)
+        end = end.astimezone(timezone.utc)
+        if start >= end:
+            raise HTTPException(422, "Начало периода должно быть раньше конца")
+    if interval is None:
+        interval = "1d"
+        if start and end - start <= periods["60m"]:
+            interval = "1m"
+        elif start and end - start <= periods["48h"]:
+            interval = "1h"
+    return start, end, interval
+
+
+Window = Annotated[tuple, Depends(time_range)]
+
+
+def series(db, model, key, window):
+    start, end, interval = window
+    step = steps[interval]
+    if model is ChannelSnapshot:
+        condition = model.channel_id == key
+        fields = ("views", "subscribers", "video_count")
+    else:
+        condition = model.video_id == key
+        fields = ("views", "likes", "comments")
+    stamp = model.recorded_at
+    if start is None:
+        start = db.scalar(select(func.min(stamp)).where(condition, stamp < end))
+    result = {"start": start, "end": end, "interval": interval, "points": []}
+    if start is None:
+        return result
+    if end - start > step * 10000:
+        raise HTTPException(422, "Выберите более крупный интервал")
+    bucket = func.date_bin(step, stamp, start).label("bucket")
+    query = (
+        select(bucket, model).where(condition, stamp >= start - step, stamp < end)
+        .distinct(bucket).order_by(bucket, stamp.desc())
+    )
+    previous = None
+    previous_at = None
+    for at, row in db.execute(query):
+        if previous_at is not None and at - previous_at != step:
+            previous = None
+        previous_at = at
+        if at >= start:
+            values = {name: getattr(row, name) for name in fields}
+            changes = {}
+            for name, value in values.items():
+                old = getattr(previous, name, None)
+                changes[name] = value - old if value is not None and old is not None else None
+            result["points"].append({
+                "time": at, "recorded_at": row.recorded_at, "values": values, "changes": changes,
+            })
+        previous = row
+    return result
+
+
+@router.get("/channels/{channel_id}/statistics")
+def channel_stats(channel: Annotated[Channel, Depends(owned_channel)], db: Database, window: Window):
+    return series(db, ChannelSnapshot, channel.id, window)
+
+
+@router.get("/videos/{video_id}/statistics")
+def video_stats(video: Annotated[dict, Depends(get_video)], db: Database, window: Window):
+    return series(db, VideoSnapshot, video["id"], window)
