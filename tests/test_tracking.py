@@ -1,0 +1,133 @@
+from datetime import datetime, timedelta, timezone
+from unittest.mock import Mock
+from uuid import uuid4
+
+import httpx
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+
+from app import db, quota, worker
+from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def database(monkeypatch):
+    name = "test_" + uuid4().hex
+    admin = db.engine.execution_options(isolation_level="AUTOCOMMIT")
+    engine = create_engine(db.engine.url.set(database=name))
+    with admin.connect() as conn:
+        conn.exec_driver_sql(f"CREATE DATABASE {name}")
+        try:
+            monkeypatch.setattr(db, "engine", engine)
+            monkeypatch.setattr(worker, "engine", engine)
+            monkeypatch.setattr(quota, "quota_db", engine)
+            monkeypatch.setattr(quota, "limits", {"general": 100, "video_stats": 100})
+            monkeypatch.setenv("YOUTUBE_API_KEY", "test")
+            command.upgrade(Config("alembic.ini"), "head")
+            yield
+        finally:
+            engine.dispose()
+            conn.exec_driver_sql(f"DROP DATABASE {name}")
+
+
+def login(name):
+    client = TestClient(app)
+    credentials = {"login": name, "password": "test-password"}
+    assert client.post("/auth/register", json=credentials).status_code == 201
+    assert client.post("/auth/login", json=credentials).status_code == 200
+    return client
+
+
+@pytest.fixture
+def youtube(monkeypatch):
+    snippet = {"title": "Channel", "publishedAt": "2023-01-01T00:00:00Z"}
+    responses = {
+        "channels": [{
+            "id": "channel",
+            "snippet": snippet,
+            "contentDetails": {"relatedPlaylists": {"uploads": "playlist"}},
+            "statistics": {"viewCount": "500", "videoCount": "1"},
+        }],
+        "playlistItems": [{"contentDetails": {"videoId": "clip"}}],
+        "videos": [{
+            "id": "clip",
+            "snippet": {**snippet, "channelId": "channel", "title": "Clip"},
+            "status": {"privacyStatus": "public"},
+            "contentDetails": {"duration": "PT1M"},
+        }],
+        "videos:batchGetStats": [{
+            "id": "clip", "statistics": {"viewCount": "100", "likeCount": "5"},
+        }],
+    }
+
+    def get(url, **kwargs):
+        items = responses[url.rsplit("/", 1)[1]]
+        return httpx.Response(200, json={"items": items}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    return responses
+
+
+def test_track_channel_and_view_statistics(youtube, monkeypatch):
+    client = login("alice")
+    channel = {"channel": "@creator"}
+    assert client.post("/channels", json=channel).status_code == 201
+    assert client.post("/channels", json=channel).status_code == 409
+    videos = client.get("/channels/channel/videos?tracked=true").json()
+    assert [video["id"] for video in videos] == ["clip"]
+
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    clock = Mock()
+    monkeypatch.setattr(worker, "datetime", clock)
+    for minute, views in [(0, 100), (0, 101), (1, 109), (3, 124)]:
+        clock.now.return_value = start + timedelta(minutes=minute)
+        youtube["videos:batchGetStats"][0]["statistics"]["viewCount"] = str(views)
+        worker.collect()
+
+    params = {"start": start.isoformat(), "end": (start + timedelta(hours=1)).isoformat()}
+    stats = client.get("/videos/clip/statistics", params=params).json()
+    assert stats["interval"] == "1m"
+    assert [p["values"]["views"] for p in stats["points"]] == [100, 109, 124]
+    assert [p["changes"]["views"] for p in stats["points"]] == [None, 9, None]
+    assert stats["points"][0]["values"]["comments"] is None
+    assert client.get("/dashboard").json()["channels"][0]["views"] == 500
+
+    other = login("bob")
+    assert other.get("/videos/clip/statistics").status_code == 404
+    assert client.delete("/channels/channel").status_code == 204
+    assert client.get("/videos").json() == []
+
+
+def test_lost_access_preserves_history(youtube):
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    worker.collect()
+    youtube["videos:batchGetStats"].clear()
+    youtube["videos"].clear()
+    worker.collect()
+    worker.collect()
+
+    assert client.get("/videos/clip").json()["available"] is False
+    history = client.get("/videos/clip/history").json()
+    assert len(history) == 1
+    assert history[0]["changes"]["available"] == {"old": True, "new": False}
+    assert client.get("/videos/clip/statistics").json()["points"][0]["values"]["views"] == 100
+
+
+def test_quota_blocks_requests_until_next_day(youtube, monkeypatch):
+    client = login("alice")
+    monkeypatch.setitem(quota.limits, "general", 3)
+    day = datetime(2026, 1, 1).date()
+    monkeypatch.setattr(quota, "today", lambda: day)
+    channel = {"channel": "@creator"}
+    assert client.post("/channels", json=channel).status_code == 201
+    assert client.post("/channels", json=channel).status_code == 429
+    buckets = client.get("/quota").json()["buckets"]
+    assert buckets["general"]["remaining"] == 0
+    assert buckets["video_stats"]["used"] == 0
+    day += timedelta(days=1)
+    assert client.get("/quota").json()["buckets"]["general"]["remaining"] == 3
+    assert client.post("/channels", json=channel).status_code == 409
