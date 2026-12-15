@@ -79,7 +79,7 @@ def add_channel(data: ChannelInput, user: CurrentUser, db: Database):
             video_count=int(stats["videoCount"]),
         ).on_conflict_do_nothing())
     save_videos(db, videos)
-    track_videos(db, user.id, [video["id"] for video in videos])
+    track_videos(db, user.id, channel_id, [video["id"] for video in videos])
     db.add(TrackedChannel(user_id=user.id, channel_id=channel_id))
     db.commit()
     return db.get(Channel, channel_id)

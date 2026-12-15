@@ -49,7 +49,7 @@ def discover(db, channel_id, playlist):
     ).all()
     save_videos(db, new)
     for user_id in users:
-        track_videos(db, user_id, [item["id"] for item in new])
+        track_videos(db, user_id, channel_id, [item["id"] for item in new])
 
 
 def collect_videos(db, minute):

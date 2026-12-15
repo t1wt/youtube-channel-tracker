@@ -9,7 +9,7 @@ from app import youtube
 from app.models import TrackedVideo, Video, VideoSnapshot
 
 
-TRACKING_LIMIT = int(os.getenv("TRACKING_LIMIT", "0"))
+TRACKING_LIMIT = int(os.getenv("TRACKING_LIMIT", "100"))
 
 
 def thumbnail(snippet):
@@ -84,9 +84,11 @@ def recent_videos(channel):
             and videos[key]["snippet"]["channelId"] == channel["id"]]
 
 
-def track_videos(db, user_id, ids):
+def track_videos(db, user_id, channel_id, ids):
     tracked = set(db.scalars(
-        select(TrackedVideo.video_id).where(TrackedVideo.user_id == user_id)
+        select(TrackedVideo.video_id).join(Video).where(
+            TrackedVideo.user_id == user_id, Video.channel_id == channel_id,
+        )
     ))
     for video_id in ids:
         if TRACKING_LIMIT and len(tracked) >= TRACKING_LIMIT:

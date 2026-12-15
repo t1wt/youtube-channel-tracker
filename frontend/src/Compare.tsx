@@ -1,3 +1,6 @@
+import { Skeleton } from "./Feedback";
+import { ArrowRight } from "lucide-react";
+import { Choice, Presets } from "./Controls";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { number, useData, type Channel } from "./api";
@@ -27,39 +30,35 @@ const periods: Record<string, string> = {
   "48h": "48 часов",
   "7d": "7 дней",
   "28d": "28 дней",
-  "90d": "3 месяца",
-  "365d": "Год",
+  "90d": "90 дней",
+  "365d": "365 дней",
 };
 type Line = Series & { id: string; title: string };
 function Results({ ids, period }: { ids: string[]; period: string }) {
   const [metric, setMetric] = useState("views");
-  const [changes, setChanges] = useState(false);
+  const [changes, setChanges] = useState(true);
   const params = new URLSearchParams({ period });
   ids.forEach((id) => params.append("channel_ids", id));
   const { data, error } = useData<Line[]>("/analytics/compare?" + params);
-  if (!data) return <p>{error?.message || "Загрузка…"}</p>;
+  if (!data) return <p>{error?.message || <Skeleton />}</p>;
   const lines = data.map((line, i) => ({ ...line, color: colors[i] }));
   return (
     <>
       <section className={a.panel}>
         <div className={a.controls}>
-          <select
-            aria-label="Показатель"
+          <Choice
+            label="Показатель"
             value={metric}
-            onChange={(e) => setMetric(e.target.value)}
-          >
-            {Object.entries(metrics).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            onChange={setMetric}
+            options={metrics}
+          />
+
           <div>
             <button aria-pressed={!changes} onClick={() => setChanges(false)}>
-              Всего
+              За всё время
             </button>
             <button aria-pressed={changes} onClick={() => setChanges(true)}>
-              Прирост
+              {period === "48h" ? "Прирост по часам" : "Прирост по дням"}
             </button>
           </div>
         </div>
@@ -79,7 +78,9 @@ function Results({ ids, period }: { ids: string[]; period: string }) {
           ))}
         </div>
       </section>
-      <h2 className={s.sectionTitle}>Сводка за период</h2>
+      <h2 className={s.sectionTitle}>
+        {changes ? "Прирост за " + periods[period] : "Показатели за всё время"}
+      </h2>
       <div className={s.table}>
         <table>
           <thead>
@@ -101,12 +102,9 @@ function Results({ ids, period }: { ids: string[]; period: string }) {
                 {Object.keys(metrics).map((k) => {
                   const delta = line.totals[k];
                   return (
-                    <td key={k}>
-                      {number(line.points.at(-1)?.values[k])}
-                      <p>
-                        {delta != null && delta > 0 ? "+" : ""}
-                        {number(delta)}
-                      </p>
+                    <td key={k} data-label={metrics[k]}>
+                      {changes && delta != null && delta > 0 ? "+" : ""}
+                      {number(changes ? delta : line.points.at(-1)?.values[k])}
                     </td>
                   );
                 })}
@@ -115,10 +113,6 @@ function Results({ ids, period }: { ids: string[]; period: string }) {
           </tbody>
         </table>
       </div>
-      <p>
-        Под каждым показателем — изменение за время наблюдения в выбранном
-        периоде.
-      </p>
     </>
   );
 }
@@ -132,17 +126,7 @@ export default function Compare({ channels }: { channels: Channel[] }) {
     <>
       <div className={s.row}>
         <h1>Сравнение каналов</h1>
-        <select
-          aria-label="Период"
-          value={period}
-          onChange={(e) => setPeriod(e.target.value)}
-        >
-          {Object.entries(periods).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
+        <Presets value={period} onChange={setPeriod} options={periods} />
       </div>
       <div className={a.picker}>
         {channels.map((c) => (
@@ -167,7 +151,7 @@ export default function Compare({ channels }: { channels: Channel[] }) {
         <div className={s.empty}>
           <h2>Для сравнения нужно два канала</h2>
           <Link className={s.external} to="/channels">
-            Добавить канал →
+            Добавить канал <ArrowRight />
           </Link>
         </div>
       ) : ids.length < 2 ? (

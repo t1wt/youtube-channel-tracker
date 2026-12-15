@@ -1,4 +1,14 @@
-import { useState, lazy, Suspense } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import c from "./controls.module.css";
+import { Feedback, Skeleton, useNotice } from "./Feedback";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useEffect,
+  lazy,
+  Suspense,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -17,12 +27,14 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import {
+  Check,
+  ChevronDown,
   Sun,
   Moon,
   Eye,
   EyeOff,
   Menu,
-  LogOut,
+  Settings,
   ArrowLeft,
   LayoutDashboard,
   Clapperboard,
@@ -35,13 +47,21 @@ import {
   Columns2,
 } from "lucide-react";
 import "@fontsource-variable/inter";
-import { api, cache, useData, type User, type Dashboard } from "./api";
-import { Channels, Overview, Content, Avatar } from "./pages";
+import {
+  api,
+  cache,
+  useData,
+  type User,
+  type Dashboard,
+  type Channel,
+} from "./api";
+import { Channels, Content, Avatar, Lists } from "./pages";
 import Artwork from "./Artwork";
 import s from "./style.module.css";
 
 import { HistoryPage, Metadata, VideoIdentity } from "./Details";
-import Home from "./Home";
+import Home, { Overview } from "./Home";
+import { Profile, Account, preferences, SettingsPage } from "./Profile";
 const Compare = lazy(() => import("./Compare"));
 const Analytics = lazy(() => import("./Analytics"));
 
@@ -75,6 +95,10 @@ function Theme() {
   );
 }
 function Auth({ register }: { register: boolean }) {
+  useEffect(() => {
+    document.title =
+      (register ? "Регистрация" : "Вход") + " — YouTube Channel Tracker";
+  }, [register]);
   const [visible, set] = useState(false);
   const navigate = useNavigate();
   const login = useMutation({
@@ -86,7 +110,7 @@ function Auth({ register }: { register: boolean }) {
     onSuccess: (user) => {
       cache.removeQueries({ queryKey: ["data"] });
       cache.setQueryData(["session"], user);
-      navigate("/", { replace: true });
+      navigate(preferences(user.id).landing, { replace: true });
     },
   });
   return (
@@ -163,8 +187,95 @@ function Auth({ register }: { register: boolean }) {
     </div>
   );
 }
+function ChannelMenu({
+  current,
+  channels,
+}: {
+  current: Channel;
+  channels: Channel[];
+}) {
+  const section = useLocation().pathname.split("/")[3];
+  const suffix = section ? "/" + section : "";
+  return (
+    <Dropdown.Root>
+      <Dropdown.Trigger
+        className={s.identity}
+        title={current.title}
+        aria-label={"Сменить канал · " + current.title}
+      >
+        <Avatar channel={current} />
+        <span className={s.channelName}>
+          {current.title} <ChevronDown />
+        </span>
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          className={c.popup}
+          sideOffset={4}
+          collisionPadding={10}
+          align="start"
+        >
+          {channels.map((channel) => (
+            <Dropdown.Item asChild key={channel.id}>
+              <Link
+                className={c.option + " " + s.channelOption}
+                to={"/channels/" + channel.id + suffix}
+                title={channel.title}
+              >
+                <Avatar channel={channel} />
+                <b>{channel.title}</b>
+                {channel.id === current.id && <Check />}
+              </Link>
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
+
+const titles: Record<string, string> = {
+  "/": "Главная",
+  "/channels": "Каналы",
+  "/compare": "Сравнение",
+  "/settings": "Настройки",
+  "/analytics": "Аналитика",
+  "/content": "Контент",
+  "/history": "История изменений",
+  "/metadata": "Метаданные",
+};
+
 function Workspace({ user }: { user: User }) {
+  const lists = useRef(new Map<string, unknown>());
+  const notify = useNotice();
   const [small, collapse] = useState(false);
+  const [theme, changeTheme] = useState(
+    document.documentElement.dataset.theme || "dark",
+  );
+  function setTheme(v: string) {
+    document.documentElement.dataset.theme = v;
+    changeTheme(v);
+    try {
+      localStorage.setItem("theme", v);
+      if (pathname === "/settings") notify("Настройки сохранены");
+    } catch {
+      notify("Не удалось сохранить тему", true);
+    }
+  }
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    if (pathname !== "/channels" && !pathname.endsWith("/content"))
+      window.scrollTo(0, 0);
+    if (matchMedia("(max-width: 700px)").matches) collapse(false);
+  }, [pathname]);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && matchMedia("(max-width: 700px)").matches)
+        collapse(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   const navigate = useNavigate();
   const id = useMatch("/channels/:id/*")?.params.id;
   const { data, error } = useData<Dashboard>("/dashboard");
@@ -172,6 +283,13 @@ function Workspace({ user }: { user: User }) {
   const channelPath = "/channels/" + id;
   const base = videoId ? channelPath + "/videos/" + videoId : channelPath;
   const current = data?.channels.find((c) => c.id === id);
+  useEffect(() => {
+    const section = id ? pathname.slice(base.length) : pathname;
+    document.title =
+      (titles[section] || "Обзор") +
+      " — " +
+      (current?.title || "YouTube Channel Tracker");
+  }, [id, pathname, base, current?.title]);
   const logout = useMutation({
     mutationFn: () => api("/auth/logout", "POST"),
     onSuccess: () => {
@@ -185,25 +303,42 @@ function Workspace({ user }: { user: User }) {
       <header>
         <button
           className={s.icon}
+          title="Меню"
           aria-label="Меню"
           onClick={() => collapse(!small)}
         >
           <Menu />
         </button>
-        <Brand />
+        <Link to="/">
+          <Brand />
+        </Link>
         <div className={s.spacer} />
-        <Theme />
-        <span className={s.account}>{user.login}</span>
         <button
           className={s.icon}
-          aria-label="Выйти"
-          title="Выйти"
-          onClick={() => logout.mutate()}
+          title={theme === "light" ? "Тёмная тема" : "Светлая тема"}
+          aria-label={theme === "light" ? "Тёмная тема" : "Светлая тема"}
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
         >
-          <LogOut />
+          {theme === "light" ? <Moon /> : <Sun />}
         </button>
+        <Account user={user} logout={() => logout.mutate()} />
       </header>
-      <aside>
+      {small && (
+        <button
+          className={s.scrim}
+          aria-label="Закрыть меню"
+          onClick={() => collapse(false)}
+        />
+      )}
+      <aside
+        onClick={(e) => {
+          if (
+            (e.target as Element).closest("a") &&
+            matchMedia("(max-width: 700px)").matches
+          )
+            collapse(false);
+        }}
+      >
         {id && (
           <Link
             to={videoId ? channelPath + "/content" : "/channels"}
@@ -219,10 +354,7 @@ function Workspace({ user }: { user: User }) {
               <VideoIdentity id={videoId} />
             ) : (
               <>
-                <div className={s.identity}>
-                  <Avatar channel={current} />
-                  <span>{current.title}</span>
-                </div>
+                <ChannelMenu current={current} channels={data!.channels} />
                 <NavLink end to={"/channels/" + id} title="Обзор">
                   <LayoutDashboard />
                   <span>Обзор</span>
@@ -266,15 +398,24 @@ function Workspace({ user }: { user: User }) {
             </>
           )
         )}
-        {data && (
+        {!id && (
+          <NavLink to="/settings" title="Настройки" className={s.settingsLink}>
+            <Settings />
+            <span>Настройки</span>
+          </NavLink>
+        )}
+        {data && current && (
           <div className={s.limit}>
             <span>Подробное отслеживание</span>
             <strong>
-              {data.tracked_videos}
+              {current.tracked_videos}
               {data.tracking_limit > 0 && " из " + data.tracking_limit}
             </strong>
             {data.tracking_limit > 0 && (
-              <progress value={data.tracked_videos} max={data.tracking_limit} />
+              <progress
+                value={current.tracked_videos}
+                max={data.tracking_limit}
+              />
             )}
           </div>
         )}
@@ -284,62 +425,74 @@ function Workspace({ user }: { user: User }) {
           <p role="alert">{(error || logout.error)?.message}</p>
         )}
         {data ? (
-          <Suspense fallback="Загрузка…">
-            <Routes>
-              <Route path="/" element={<Home dashboard={data} />} />
-              <Route
-                path="/compare"
-                element={<Compare channels={data.channels} />}
-              />
-              <Route
-                path="/channels"
-                element={<Channels channels={data.channels} />}
-              />
-              {current && (
-                <>
-                  <Route
-                    path={base + "/analytics"}
-                    element={
-                      <Analytics
-                        key={base}
-                        channel={current}
-                        videoId={videoId}
-                      />
-                    }
-                  />
-                  <Route
-                    path={base + "/history"}
-                    element={
-                      <HistoryPage
-                        key={base}
-                        channel={current}
-                        videoId={videoId}
-                      />
-                    }
-                  />
-                  {videoId && (
+          <Lists.Provider value={lists.current}>
+            <Suspense fallback={<Skeleton />}>
+              <Routes>
+                <Route
+                  path="/settings"
+                  element={
+                    <SettingsPage
+                      user={user}
+                      theme={theme}
+                      setTheme={setTheme}
+                    />
+                  }
+                />
+                <Route path="/" element={<Home dashboard={data} />} />
+                <Route
+                  path="/compare"
+                  element={<Compare channels={data.channels} />}
+                />
+                <Route
+                  path="/channels"
+                  element={<Channels channels={data.channels} />}
+                />
+                {current && (
+                  <>
                     <Route
-                      path={base + "/metadata"}
+                      path={base + "/analytics"}
                       element={
-                        <Metadata key={base} channel={current} id={videoId} />
+                        <Analytics
+                          key={base}
+                          channel={current}
+                          videoId={videoId}
+                        />
                       }
                     />
-                  )}
-                  <Route
-                    path="/channels/:id"
-                    element={<Overview key={id} channel={current} />}
-                  />
-                  <Route
-                    path="/channels/:id/content"
-                    element={<Content key={id} channel={current} />}
-                  />
-                </>
-              )}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+                    <Route
+                      path={base + "/history"}
+                      element={
+                        <HistoryPage
+                          key={base}
+                          channel={current}
+                          videoId={videoId}
+                        />
+                      }
+                    />
+                    {videoId && (
+                      <Route
+                        path={base + "/metadata"}
+                        element={
+                          <Metadata key={base} channel={current} id={videoId} />
+                        }
+                      />
+                    )}
+                    <Route
+                      path="/channels/:id"
+                      element={<Overview key={id} channel={current} />}
+                    />
+                    <Route
+                      path="/channels/:id/content"
+                      element={<Content key={id} channel={current} />}
+                    />
+                  </>
+                )}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </Lists.Provider>
         ) : (
-          !error && "Загрузка…"
+          !error && <Skeleton />
         )}
       </main>
     </div>
@@ -351,7 +504,12 @@ function App() {
     queryFn: () => api<User | null>("/auth/me"),
   });
   const { pathname } = useLocation();
-  if (isPending) return null;
+  if (isPending)
+    return (
+      <main>
+        <Skeleton />
+      </main>
+    );
   if (error)
     return (
       <p role="alert">
@@ -359,11 +517,19 @@ function App() {
         <button onClick={() => location.reload()}>Повторить</button>
       </p>
     );
-  if (data) return <Workspace user={data} />;
+  if (data)
+    return (
+      <Feedback key={data.id}>
+        <Profile user={data}>
+          <Workspace user={data} />
+        </Profile>
+      </Feedback>
+    );
   return <Auth key={pathname} register={pathname === "/register"} />;
 }
 document.documentElement.dataset.theme =
   localStorage.getItem("theme") || "dark";
+window.history.scrollRestoration = "manual";
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={cache}>
     <BrowserRouter>

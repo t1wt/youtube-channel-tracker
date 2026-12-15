@@ -94,10 +94,10 @@ def track(video_id: str, user: CurrentUser, db: Database, channel_id: str | None
         raise HTTPException(404, "Канал не отслеживается")
     if item:
         save_videos(db, [item])
-    track_videos(db, user.id, [video_id])
+    track_videos(db, user.id, channel_id, [video_id])
     db.flush()
     if not db.get(TrackedVideo, (user.id, video_id)):
-        raise HTTPException(409, f"Уже отслеживается {sync.TRACKING_LIMIT} видео")
+        raise HTTPException(409, f"На этом канале уже отслеживается {sync.TRACKING_LIMIT} видео")
     db.commit()
 
 

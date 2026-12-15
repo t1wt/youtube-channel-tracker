@@ -1,5 +1,15 @@
-import { useState, useRef, useEffect, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Skeleton, useNotice } from "./Feedback";
+import { Choice } from "./Controls";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useState,
+  useRef,
+  useEffect,
+  type ReactNode,
+} from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
   Plus,
@@ -8,9 +18,7 @@ import {
   Search,
   ArrowDown,
   ArrowUp,
-  ArrowRight,
   MonitorPlay,
-  ExternalLink,
 } from "lucide-react";
 import {
   api,
@@ -75,9 +83,37 @@ function Modal({
     </dialog>
   );
 }
+export const Lists = createContext<Map<string, unknown>>(new Map());
+function useListState<T>(field: string, initial: T) {
+  const lists = useContext(Lists);
+  const key = useLocation().pathname + "#" + field;
+  const [value, set] = useState<T>(() =>
+    lists.has(key) ? (lists.get(key) as T) : initial,
+  );
+  useLayoutEffect(() => {
+    lists.set(key, value);
+  }, [lists, key, value]);
+  return [value, set] as const;
+}
+
+function useListScroll(ready: boolean) {
+  const lists = useContext(Lists);
+  const key = useLocation().pathname + "#scroll";
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (!restored.current) {
+      restored.current = true;
+      window.scrollTo(0, Number(lists.get(key) ?? 0));
+    }
+    const save = () => lists.set(key, window.scrollY);
+    window.addEventListener("scroll", save);
+    return () => window.removeEventListener("scroll", save);
+  }, [lists, key, ready]);
+}
 function useSort(initial: string) {
-  const [sort, set] = useState(initial);
-  const [asc, direction] = useState(initial === "title");
+  const [sort, set] = useListState("sort", initial);
+  const [asc, direction] = useListState("asc", initial === "title");
   function heading(key: string, title: string) {
     return (
       <th
@@ -98,7 +134,9 @@ function useSort(initial: string) {
   return { sort, asc, heading };
 }
 export function Channels({ channels }: { channels: Channel[] }) {
-  const [search, setSearch] = useState("");
+  const notify = useNotice();
+  const [search, setSearch] = useListState("search", "");
+  useListScroll(true);
   const [modal, setModal] = useState<Channel | "add" | null>(null);
   const { sort, asc, heading } = useSort("title");
   const edit = useMutation({
@@ -109,6 +147,7 @@ export function Channels({ channels }: { channels: Channel[] }) {
     onSuccess: async () => {
       await refresh();
       setModal(null);
+      notify(modal === "add" ? "Канал добавлен" : "Канал удалён");
     },
   });
   function open(value: typeof modal) {
@@ -156,19 +195,24 @@ export function Channels({ channels }: { channels: Channel[] }) {
                 {rows.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <Link className={s.item} to={"/channels/" + c.id}>
+                      <Link
+                        className={s.item}
+                        title={c.title}
+                        to={"/channels/" + c.id}
+                      >
                         <Avatar channel={c} />
                         {c.title}
                       </Link>
                     </td>
-                    <td>{number(c.subscribers)}</td>
-                    <td>{number(c.views)}</td>
-                    <td>{number(c.video_count)}</td>
-                    <td>{c.tracked_videos}</td>
+                    <td data-label="Подписчики">{number(c.subscribers)}</td>
+                    <td data-label="Просмотры">{number(c.views)}</td>
+                    <td data-label="Публикации">{number(c.video_count)}</td>
+                    <td data-label="Отслеживается">{c.tracked_videos}</td>
                     <td>
                       <button
                         className={s.icon}
                         onClick={() => open(c)}
+                        title="Удалить канал"
                         aria-label={"Удалить " + c.title}
                       >
                         <Trash2 />
@@ -178,7 +222,12 @@ export function Channels({ channels }: { channels: Channel[] }) {
                 ))}
               </tbody>
             </table>
-            {!rows.length && <p>Каналы не найдены</p>}
+            {!rows.length && (
+              <div className={s.noResults}>
+                <p>Каналы не найдены</p>
+                <button onClick={() => setSearch("")}>Очистить поиск</button>
+              </div>
+            )}
           </div>
         </>
       ) : (
@@ -233,7 +282,14 @@ export function Channels({ channels }: { channels: Channel[] }) {
     </>
   );
 }
-export function Thumbnail({ video: v }: { video: Video }) {
+export function Thumbnail({
+  video: v,
+}: {
+  video: Pick<
+    Video,
+    "id" | "channel_id" | "thumbnail_url" | "title" | "duration_seconds"
+  >;
+}) {
   const seconds = v.duration_seconds;
   const time = seconds
     ? new Date(seconds * 1000)
@@ -243,6 +299,7 @@ export function Thumbnail({ video: v }: { video: Video }) {
   return (
     <Link
       className={s.item}
+      title={v.title}
       to={"/channels/" + v.channel_id + "/videos/" + v.id + "/analytics"}
     >
       <div className={s.thumb}>
@@ -253,63 +310,13 @@ export function Thumbnail({ video: v }: { video: Video }) {
     </Link>
   );
 }
-export function Overview({ channel: c }: { channel: Channel }) {
-  const { data, error } = useData<Video[]>(
-    "/channels/" + c.id + "/videos?limit=5",
-  );
-  return (
-    <>
-      <div className={s.row}>
-        <h1>Обзор канала</h1>
-        <a
-          className={s.external}
-          href={"https://youtube.com/channel/" + c.id}
-          target="_blank"
-          rel="noreferrer"
-        >
-          На YouTube <ExternalLink />
-        </a>
-      </div>
-      <div className={s.stats}>
-        {[
-          ["Подписчики", c.subscribers],
-          ["Просмотры", c.views],
-          ["Публикации", c.video_count],
-        ].map(([label, n]) => (
-          <div key={label}>
-            {label}
-            <strong>{number(n as number)}</strong>
-          </div>
-        ))}
-      </div>
-      <div className={s.row}>
-        <h2>Последние публикации</h2>
-        <Link className={s.external} to="content">
-          Контент <ArrowRight />
-        </Link>
-      </div>
-      {error ? (
-        <p role="alert">{error.message}</p>
-      ) : data?.length === 0 ? (
-        <p>Публикаций пока нет</p>
-      ) : (
-        data?.map((v) => (
-          <div className={s.recent} key={v.id}>
-            <Thumbnail video={v} />
-            <span>{date(v.published_at)}</span>
-            <span>{number(v.views)} просм.</span>
-          </div>
-        ))
-      )}
-    </>
-  );
-}
 const kinds = { video: "Видео", short: "Shorts", live: "Трансляции" };
 export function Content({ channel }: { channel: Channel }) {
-  const [kind, select] = useState("video");
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
+  const [kind, select] = useListState("kind", "video");
+  const notify = useNotice();
+  const [search, setSearch] = useListState("search", "");
+  const [filter, setFilter] = useListState("filter", "");
+  const [page, setPage] = useListState("page", 0);
   const { sort, asc, heading } = useSort("published_at");
   const [adding, show] = useState(false);
   const params = new URLSearchParams({
@@ -324,6 +331,21 @@ export function Content({ channel }: { channel: Channel }) {
   const { data, error, isPending } = useData<Video[]>(
     "/channels/" + channel.id + "/videos?" + params,
   );
+  useListScroll(!isPending);
+  const tabs = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = tabs.current!;
+    const tab = row.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!;
+    const align = () => {
+      row.style.setProperty("--left", tab.offsetLeft + "px");
+      row.style.setProperty("--width", tab.offsetWidth + "px");
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(row);
+    observer.observe(tab);
+    return () => observer.disconnect();
+  }, [kind]);
   const toggle = useMutation({
     mutationFn: async ({ id, enabled }: { id: string; enabled: boolean }) => {
       await api(
@@ -334,9 +356,17 @@ export function Content({ channel }: { channel: Channel }) {
         enabled ? "PUT" : "DELETE",
       );
     },
-    onSuccess: async () => {
+    onError: (error) => {
+      if (!adding) notify(error.message, true);
+    },
+    onSuccess: async (_, { enabled }) => {
       await refresh();
       show(false);
+      notify(
+        enabled
+          ? "Подробное отслеживание включено"
+          : "Подробное отслеживание выключено",
+      );
     },
   });
   function add(value: string) {
@@ -365,7 +395,7 @@ export function Content({ channel }: { channel: Channel }) {
           Добавить видео
         </button>
       </div>
-      <div className={s.tabs}>
+      <div ref={tabs} className={s.tabs}>
         {Object.entries(kinds).map(([key, title]) => (
           <button
             key={key}
@@ -387,24 +417,26 @@ export function Content({ channel }: { channel: Channel }) {
             setPage(0);
           }}
         />
-        <select
-          aria-label="Отслеживание"
+        <Choice
+          label="Отслеживание"
           value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
+          onChange={(v) => {
+            setFilter(v);
             setPage(0);
           }}
-        >
-          <option value="">Все публикации</option>
-          <option value="true">Подробное отслеживание</option>
-          <option value="false">Обычное отслеживание</option>
-        </select>
+          options={{
+            "": "Все публикации",
+            true: "Подробное отслеживание",
+            false: "Обычное отслеживание",
+          }}
+        />
+
         <span className={s.spacer} />
         <span>Отслеживается на канале: {channel.tracked_videos}</span>
       </div>
-      {!adding && toggle.error && <p role="alert">{toggle.error.message}</p>}
+
       <div className={s.table}>
-        <table>
+        <table className={s.contentTable}>
           <thead onClick={() => setPage(0)}>
             <tr>
               {heading("title", "Публикация")}
@@ -426,7 +458,7 @@ export function Content({ channel }: { channel: Channel }) {
                 <td>
                   <Thumbnail video={v} />
                 </td>
-                <td>
+                <td data-label="Доступ">
                   {!v.available
                     ? "Недоступно"
                     : v.privacy_status === "public"
@@ -435,11 +467,11 @@ export function Content({ channel }: { channel: Channel }) {
                         ? "По ссылке"
                         : "Закрытый"}
                 </td>
-                <td>{date(v.published_at)}</td>
-                <td>{number(v.views)}</td>
-                <td>{number(v.likes)}</td>
-                <td>{number(v.comments)}</td>
-                <td>
+                <td data-label="Дата">{date(v.published_at)}</td>
+                <td data-label="Просмотры">{number(v.views)}</td>
+                <td data-label="Лайки">{number(v.likes)}</td>
+                <td data-label="Комментарии">{number(v.comments)}</td>
+                <td data-label="Подробное отслеживание">
                   <input
                     aria-label={"Подробное отслеживание " + v.title}
                     type="checkbox"
@@ -455,24 +487,54 @@ export function Content({ channel }: { channel: Channel }) {
             ))}
           </tbody>
         </table>
-        {!data?.length && (
-          <p>
-            {error?.message ||
-              (isPending
-                ? "Загрузка…"
-                : "Нет публикаций по выбранным условиям")}
-          </p>
-        )}
+        {!data?.length &&
+          (error ? (
+            <p role="alert">{error.message}</p>
+          ) : isPending ? (
+            <Skeleton />
+          ) : (
+            <div className={s.noResults}>
+              {search || filter ? (
+                <>
+                  <p>По этим условиям ничего не найдено</p>
+                  <button
+                    onClick={() => {
+                      setSearch("");
+                      setFilter("");
+                      setPage(0);
+                    }}
+                  >
+                    Сбросить фильтры
+                  </button>
+                </>
+              ) : (
+                <p>
+                  {page
+                    ? "На этой странице больше нет публикаций"
+                    : "В этом разделе пока нет публикаций"}
+                </p>
+              )}
+            </div>
+          ))}
       </div>
       {(page > 0 || Number(data?.length) > 20) && (
         <div className={s.pager}>
-          <button disabled={!page} onClick={() => setPage(page - 1)}>
+          <button
+            disabled={isPending || !page}
+            onClick={() => {
+              setPage(page - 1);
+              window.scrollTo(0, 0);
+            }}
+          >
             Назад
           </button>
           {page + 1}
           <button
-            disabled={Number(data?.length) <= 20}
-            onClick={() => setPage(page + 1)}
+            disabled={!data || data.length <= 20}
+            onClick={() => {
+              setPage(page + 1);
+              window.scrollTo(0, 0);
+            }}
           >
             Далее
           </button>

@@ -1,4 +1,4 @@
-import { QueryClient, useQuery } from "@tanstack/react-query";
+import { QueryClient, useQuery, keepPreviousData } from "@tanstack/react-query";
 export const cache = new QueryClient({
   defaultOptions: {
     queries: { retry: false, staleTime: 15000, refetchInterval: 60000 },
@@ -64,8 +64,12 @@ export async function api<T>(
     );
   return data;
 }
-export function useData<T>(path: string) {
-  return useQuery({ queryKey: ["data", path], queryFn: () => api<T>(path) });
+export function useData<T>(path: string, retain = false) {
+  return useQuery({
+    queryKey: ["data", path],
+    queryFn: () => api<T>(path),
+    placeholderData: retain ? keepPreviousData : undefined,
+  });
 }
 export function refresh() {
   return cache.invalidateQueries({ queryKey: ["data"] });
@@ -78,3 +82,8 @@ export const date = (s: string) =>
     month: "short",
     day: "numeric",
   });
+
+export type Leader = Pick<
+  Video,
+  "id" | "channel_id" | "thumbnail_url" | "title" | "duration_seconds"
+> & { gain: number };

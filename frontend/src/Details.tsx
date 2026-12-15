@@ -1,3 +1,5 @@
+import { Skeleton, CopyId } from "./Feedback";
+import { Choice, Dates } from "./Controls";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
@@ -54,13 +56,15 @@ export function VideoIdentity({ id }: { id: string }) {
       {v?.thumbnail_url && (
         <img className={a.preview} src={v.thumbnail_url} alt="" />
       )}
-      <span className={a.title}>{v?.title}</span>
+      <span className={a.title} title={v?.title}>
+        {v?.title}
+      </span>
     </div>
   );
 }
 export function Metadata({ id, channel }: { id: string; channel: Channel }) {
   const { data: v, error } = useData<Video>("/videos/" + id);
-  if (!v) return <p>{error?.message || "Загрузка…"}</p>;
+  if (!v) return <p>{error?.message || <Skeleton />}</p>;
   if (v.channel_id !== channel.id) return <p>Публикация не найдена</p>;
   return (
     <>
@@ -82,13 +86,16 @@ export function Metadata({ id, channel }: { id: string; channel: Channel }) {
               <img src={v.thumbnail_url} alt="Превью" />
             </a>
           )}
-          <p>Обновлено {new Date(v.updated_at).toLocaleString("ru-RU")}</p>
         </div>
         <dl>
           <dt>Канал</dt>
-          <dd>{channel.title}</dd>
+          <dd>
+            {channel.title} <CopyId id={channel.id} kind="канала" />
+          </dd>
           <dt>ID видео</dt>
-          <dd>{id}</dd>
+          <dd>
+            {id} <CopyId id={id} kind="видео" />
+          </dd>
           {Object.entries(fields)
             .filter(([k]) => k in v && k !== "thumbnail_url")
             .map(([key, label]) => (
@@ -137,42 +144,34 @@ export function HistoryPage({
   return (
     <>
       <h1>История изменений</h1>
-      <div className={s.tools} onChange={() => setPages([])}>
-        <select
-          aria-label="Тип изменения"
+      <div className={s.tools}>
+        <Choice
+          label="Тип изменения"
           value={field}
-          onChange={(e) => setField(e.target.value)}
-        >
-          <option value="">Все изменения</option>
-          {Object.entries(fields)
-            .filter(
-              ([k]) =>
-                !videoId || !["avatar_url", "handle", "country"].includes(k),
-            )
-            .map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-        </select>
-        <label>
-          С{" "}
-          <input
-            type="date"
-            value={start}
-            max={end || undefined}
-            onChange={(e) => from(e.target.value)}
-          />
-        </label>
-        <label>
-          По{" "}
-          <input
-            type="date"
-            value={end}
-            min={start || undefined}
-            onChange={(e) => to(e.target.value)}
-          />
-        </label>
+          onChange={(v) => {
+            setField(v);
+            setPages([]);
+          }}
+          options={{
+            "": "Все изменения",
+            ...Object.fromEntries(
+              Object.entries(fields).filter(
+                ([k]) =>
+                  !videoId || !["avatar_url", "handle", "country"].includes(k),
+              ),
+            ),
+          }}
+        />
+        <Dates
+          start={start}
+          end={end}
+          active={!!start}
+          onChange={(a, b) => {
+            from(a);
+            to(b);
+            setPages([]);
+          }}
+        />
         {(field || start || end) && (
           <button
             onClick={() => {
@@ -189,11 +188,13 @@ export function HistoryPage({
       {!data?.length && (
         <p className={a.blank}>
           {error?.message ||
-            (!data
-              ? "Загрузка…"
-              : field || start || end
-                ? "Нет изменений за выбранный период с этим фильтром"
-                : "Изменений пока нет")}
+            (!data ? (
+              <Skeleton />
+            ) : field || start || end ? (
+              "Нет изменений за выбранный период с этим фильтром"
+            ) : (
+              "Изменений пока нет"
+            ))}
         </p>
       )}
       {data?.slice(0, 20).map((row) => (

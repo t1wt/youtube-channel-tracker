@@ -1,0 +1,182 @@
+.trigger,
+.presets button,
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 540;
+  white-space: nowrap;
+  color: var(--fg);
+  background: var(--bg);
+}
+.trigger svg,
+.option svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.trigger svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+.trigger[data-state="open"],
+.trigger[data-active="true"] {
+  border-color: var(--muted);
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.presets button {
+  background: var(--hover);
+  border-color: transparent;
+}
+.presets button[aria-pressed="true"],
+.actions button:last-child {
+  color: var(--bg);
+  background: var(--fg);
+}
+.trigger:hover:not(:disabled),
+.presets button:hover:not([aria-pressed="true"]) {
+  background: var(--line);
+  color: var(--fg);
+}
+.popup,
+.calendar {
+  position: relative;
+  z-index: 20;
+  min-width: var(--radix-select-trigger-width);
+  background: var(--panel);
+  color: var(--fg);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 38px #0003;
+  max-height: min(80dvh, var(--radix-select-content-available-height, 80dvh));
+  overflow: auto;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  font-size: 13px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+}
+.option[data-highlighted] {
+  background: var(--line);
+}
+.option[data-state="checked"] {
+  font-weight: 650;
+}
+.calendar {
+  padding: 14px;
+}
+.calendar :global(.rdp-root) {
+  --rdp-accent-color: var(--link);
+  --rdp-accent-background-color: var(--hover);
+  --rdp-day-width: min(38px, 11vw);
+  --rdp-day-height: 36px;
+  --rdp-day_button-width: var(--rdp-day-width);
+  --rdp-day_button-height: 36px;
+  --rdp-range_start-date-background-color: var(--red);
+  --rdp-range_end-date-background-color: var(--red);
+  --rdp-today-color: var(--link);
+  --rdp-selected-border: none;
+}
+.calendar table {
+  border-collapse: separate;
+}
+.calendar :is(td, th) {
+  border: none;
+  padding: 0;
+  text-align: center;
+  min-width: 0;
+}
+
+.calendar :global(.rdp-range_middle) {
+  background: var(--hover) !important;
+}
+.calendar :global(.rdp-caption_label) {
+  font-size: 15px;
+  text-transform: capitalize;
+}
+.calendar :global(.rdp-selected) {
+  font-size: inherit;
+}
+.calendar :global(.rdp-day_button):hover {
+  box-shadow: inset 0 0 0 1px var(--muted);
+  color: inherit;
+}
+.calendar :global(.rdp-today):global(.rdp-selected) button {
+  color: white;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.actions button:last-child:hover {
+  color: var(--bg);
+}
+@media (max-width: 550px) {
+  .presets button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+
+.popup [role="menuitem"] {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.popup [role="menuitem"] svg {
+  color: var(--muted);
+}
+
+@media (max-width: 550px) {
+  .presets:has(button:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    gap: 4px;
+  }
+  .presets:has(button:nth-child(5)) button {
+    padding: 0;
+    font-size: clamp(10px, 2.95vw, 12px);
+  }
+}
+.calendar :global(.rdp-day_button) {
+  font-weight: 500;
+}
+.calendar :global(.rdp-disabled) {
+  opacity: 0.52;
+}
+.calendar :global(.rdp-disabled) button {
+  opacity: 1;
+}
+
+.popup[data-state="open"],
+.calendar[data-state="open"] {
+  animation: reveal 0.16s ease-out;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}

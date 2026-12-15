@@ -7,9 +7,11 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 from app import db, quota, sync, worker
 from app.main import app
+from app.models import ChannelSnapshot
 
 
 @pytest.fixture(autouse=True)
@@ -183,11 +185,16 @@ def test_tracked_views(youtube):
     worker.collect(now - timedelta(minutes=5))
     path = "/channels/channel/tracked-views"
     assert client.get(path).json()["totals"]["views"] == 7
+    assert client.get("/dashboard/activity").json()["channels"] == {"channel": 7}
+    top = client.get("/channels/channel/popular").json()
+    assert [(v["id"], v["gain"]) for v in top] == [("clip", 7)]
     other = login("bob")
     assert other.get(path).status_code == 404
     assert other.post("/channels", json=channel).status_code == 201
     assert client.delete("/videos/clip/tracking").status_code == 204
     assert client.get(path).json()["points"] == []
+    assert client.get("/channels/channel/popular").json() == []
+    assert client.get("/dashboard/activity").json()["channels"] == {}
     assert other.get(path).json()["totals"]["views"] == 7
 
 
@@ -201,9 +208,20 @@ def test_tracking_limit(youtube, monkeypatch):
         response = client.put(f"/videos/{i}/tracking")
         assert response.status_code == (204 if i < 100 else 409)
     assert client.get("/dashboard").json()["tracked_videos"] == 100
+    youtube["channels"][0]["id"] = "second"
+    youtube["videos"][0]["snippet"]["channelId"] = "second"
+    youtube["videos"][0]["id"] = "another"
+    youtube["playlistItems"][0]["contentDetails"]["videoId"] = "another"
+    assert client.post("/channels", json={"channel": "@second"}).status_code == 201
+    youtube["videos"][0]["id"] = "manual"
+    assert client.put("/videos/manual/tracking").status_code == 204
+    counts = {c["id"]: c["tracked_videos"] for c in client.get("/dashboard").json()["channels"]}
+    assert counts == {"channel": 100, "second": 2}
+    youtube["videos"][0]["id"] = "100"
+    youtube["videos"][0]["snippet"]["channelId"] = "channel"
     monkeypatch.setattr(sync, "TRACKING_LIMIT", 0)
     assert client.put("/videos/100/tracking").status_code == 204
-    assert client.get("/dashboard").json()["tracked_videos"] == 101
+    assert client.get("/dashboard").json()["tracked_videos"] == 103
 
 
 def test_collection_schedule(youtube):
@@ -215,3 +233,51 @@ def test_collection_schedule(youtube):
     usage = client.get("/quota").json()["buckets"]
     assert usage["video_stats"]["used"] == 3
     assert usage["general"]["used"] == 3 + 3 + 1 + 1
+
+
+def test_dashboard_rankings(youtube):
+    client = login("alice")
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    youtube["videos"][0]["snippet"]["publishedAt"] = (now - timedelta(days=9)).isoformat()
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    path = "/dashboard/rankings"
+    row = client.get(path).json()["channel"]
+    assert row["views"] is None and row["videos"] == 0
+    assert client.get(path + "?period=28d").json()["channel"]["videos"] == 1
+    assert login("bob").get(path).json() == {}
+    with Session(db.engine) as session:
+        for days, views in [(14, 200), (7, 300)]:
+            session.add(ChannelSnapshot(channel_id="channel", recorded_at=now-timedelta(days=days),
+                                        views=views, video_count=1))
+        session.commit()
+    row = client.get(path).json()["channel"]
+    assert row["views"] == 200 and row["previous"] == 100
+    assert row["subscribers"] is None
+
+
+def test_hour_boundaries(youtube, monkeypatch):
+    from app import stats
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 14, 15, 21, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(stats, "datetime", Clock)
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    hour = Clock.now().replace(minute=0)
+    for minute, count in [(-200, 80), (-10, 100), (-1, 120), (0, 130), (20, 135), (22, 200)]:
+        youtube["videos:batchGetStats"][0]["statistics"]["viewCount"] = str(count)
+        worker.collect(hour + timedelta(minutes=minute))
+    for url in ["/channels/channel/tracked-views", "/videos/clip/statistics?period=48h"]:
+        result = client.get(url).json()
+        assert datetime.fromisoformat(result["start"]) == hour - timedelta(hours=47)
+        assert result["totals"]["views"] == 55
+        assert result["points"][-1]["changes"]["views"] == 15
+    hourly = client.get("/channels/channel/tracked-views").json()["points"]
+    assert [datetime.fromisoformat(p["time"]) for p in hourly] == [
+        hour - timedelta(hours=1), hour,
+    ]
+    assert [p["changes"]["views"] for p in hourly] == [20, 15]
+    assert client.get("/channels/channel/popular").json()[0]["gain"] == 55

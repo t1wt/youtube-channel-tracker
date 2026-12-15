@@ -27,8 +27,12 @@ def time_range(
     if (start is None) != (end is None):
         raise HTTPException(422, "Укажите обе границы периода")
     if end is None:
-        end = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
-        if period != "all":
+        now = datetime.now(timezone.utc)
+        end = now.replace(second=0, microsecond=0) + timedelta(minutes=1)
+        if period == "48h":
+            current_hour = now.replace(minute=0, second=0, microsecond=0)
+            start = current_hour - timedelta(hours=47)
+        elif period != "all":
             start = end - periods[period]
     else:
         start = start.astimezone(timezone.utc)
@@ -109,37 +113,80 @@ def video_stats(video: Annotated[dict, Depends(get_video)], db: Database, window
     return series(db, VideoSnapshot, video["id"], window)
 
 
-@router.get("/channels/{channel_id}/tracked-views")
-def tracked_views(channel: Annotated[Channel, Depends(owned_channel)], user: CurrentUser, db: Database):
+def view_deltas(user, channel_id=None):
     start, end, interval = time_range("48h")
     step = steps[interval]
     stamp = VideoSnapshot.recorded_at
     by_video = {"partition_by": VideoSnapshot.video_id, "order_by": stamp}
     samples = (
         select(
-            stamp.label("at"),
+            Video.channel_id, Video.id.label("video_id"), stamp.label("at"),
             func.lag(stamp).over(**by_video).label("previous"),
             (VideoSnapshot.views - func.lag(VideoSnapshot.views).over(**by_video)).label("delta"),
         )
         .join(Video, Video.id == VideoSnapshot.video_id)
         .join(TrackedVideo, TrackedVideo.video_id == Video.id)
         .where(
-            TrackedVideo.user_id == user.id, Video.channel_id == channel.id,
+            TrackedVideo.user_id == user.id,
             stamp >= start - step, stamp < end,
         ).subquery()
     )
     bucket = func.date_bin(step, samples.c.at, start)
+    query = select(
+        samples.c.channel_id, samples.c.video_id, bucket.label("hour"), samples.c.at, samples.c.delta,
+        (samples.c.at - samples.c.previous <= step).label("adjacent"),
+    ).where(samples.c.at >= start, samples.c.previous.is_not(None))
+    if channel_id:
+        query = query.where(samples.c.channel_id == channel_id)
+    return start, end, query.subquery()
+
+
+def activity(db, user, channel_id=None):
+    start, end, rows = view_deltas(user, channel_id)
     hourly = (
-        select(bucket, func.max(samples.c.at), func.sum(samples.c.delta))
-        .where(samples.c.at >= start, samples.c.at - samples.c.previous <= step)
-        .group_by(bucket).order_by(bucket)
+        select(
+            rows.c.hour, rows.c.channel_id, func.max(rows.c.at).filter(rows.c.adjacent),
+            func.sum(rows.c.delta).filter(rows.c.adjacent), func.sum(rows.c.delta),
+        )
+        .group_by(rows.c.hour, rows.c.channel_id).order_by(rows.c.hour)
     )
-    points = [
-        {"time": at, "recorded_at": last, "changes": {"views": int(delta)}, "values": {}}
-        for at, last, delta in db.execute(hourly)
-    ]
-    total = sum(point["changes"]["views"] for point in points) if points else None
+    hours = {}
+    totals = {}
+    for hour, key, last, delta, gain in db.execute(hourly):
+        totals[key] = totals.get(key, 0) + int(gain)
+        if delta is None:
+            continue
+        point = hours.setdefault(hour, {
+            "time": hour, "recorded_at": last, "changes": {"views": 0}, "values": {},
+        })
+        point["changes"]["views"] += int(delta)
+        point["recorded_at"] = max(point["recorded_at"], last)
     return {
-        "start": start, "end": end, "interval": interval,
-        "points": points, "totals": {"views": total},
+        "start": start, "end": end, "interval": "1h", "points": list(hours.values()),
+        "totals": {"views": sum(totals.values()) if totals else None}, "channels": totals,
     }
+
+
+@router.get("/dashboard/activity")
+def dashboard_activity(user: CurrentUser, db: Database):
+    return activity(db, user)
+
+
+@router.get("/channels/{channel_id}/tracked-views")
+def tracked_views(channel: Annotated[Channel, Depends(owned_channel)], user: CurrentUser, db: Database):
+    return activity(db, user, channel.id)
+
+
+@router.get("/channels/{channel_id}/popular")
+def popular(channel: Annotated[Channel, Depends(owned_channel)], user: CurrentUser, db: Database):
+    _, _, rows = view_deltas(user, channel.id)
+    gain = func.sum(rows.c.delta)
+    top = (
+        select(rows.c.video_id, gain.label("gain"))
+        .group_by(rows.c.video_id).having(gain > 0)
+        .order_by(gain.desc(), rows.c.video_id).limit(5).subquery()
+    )
+    return db.execute(
+        select(Video.id, Video.title, Video.thumbnail_url, Video.channel_id, Video.duration_seconds, top.c.gain)
+        .join(top, Video.id == top.c.video_id).order_by(top.c.gain.desc(), Video.id)
+    ).mappings().all()

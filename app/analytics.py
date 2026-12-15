@@ -1,4 +1,5 @@
-from typing import Annotated
+from datetime import timedelta
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select, true
@@ -7,7 +8,7 @@ from app import sync
 from app.auth import Database
 from app.channels import CurrentUser, user_channels
 from app.models import Channel, ChannelSnapshot, TrackedChannel, TrackedVideo, Video
-from app.stats import Window, series
+from app.stats import Window, series, time_range
 
 router = APIRouter(tags=["analytics"])
 
@@ -61,3 +62,54 @@ def compare(
         {"id": key, "title": titles[key], **series(db, ChannelSnapshot, key, window)}
         for key in channel_ids
     ]
+
+
+@router.get("/dashboard/rankings")
+def rankings(user: CurrentUser, db: Database, period: Literal["7d", "28d", "90d"] = "7d"):
+    start, end, _ = time_range(period)
+    prior = start - (end - start)
+    stamp = ChannelSnapshot.recorded_at
+
+    def snapshot(at, until, first=False):
+        return (
+            select(stamp.label("at"), ChannelSnapshot.views, ChannelSnapshot.subscribers)
+            .where(ChannelSnapshot.channel_id == Channel.id, stamp >= at, stamp < until)
+            .order_by(stamp.asc() if first else stamp.desc()).limit(1).lateral()
+        )
+
+    tolerance = timedelta(hours=1)
+    first = snapshot(start, end, first=True)
+    last = snapshot(start, end)
+    baseline = snapshot(start - tolerance, start)
+    previous = snapshot(prior - tolerance, prior)
+    videos = (
+        select(Video.channel_id,
+               func.count().filter(Video.kind == "video").label("videos"),
+               func.count().filter(Video.kind == "short").label("shorts"),
+               func.count().filter(Video.kind == "live").label("streams"))
+        .where(Video.published_at >= start, Video.published_at < end)
+        .group_by(Video.channel_id).subquery()
+    )
+    query = (
+        select(Channel.id, first.c.at, last.c.at, first.c.views, first.c.subscribers,
+               last.c.views, last.c.subscribers, baseline.c.views, baseline.c.subscribers,
+               previous.c.views, videos.c.videos, videos.c.shorts, videos.c.streams)
+        .select_from(Channel).join(TrackedChannel).where(TrackedChannel.user_id == user.id)
+        .outerjoin(first, true()).outerjoin(last, true()).outerjoin(baseline, true())
+        .outerjoin(previous, true()).outerjoin(videos, videos.c.channel_id == Channel.id)
+    )
+    result = {}
+    for (key, a, b, views, subs, latest, subscribers, base, base_subs, old,
+         regular, shorts, streams) in db.execute(query):
+        if base is not None:
+            views, subs = base, base_subs
+        elif a == b:
+            views = subs = None
+        result[key] = {
+            "views": latest - views if views is not None and latest is not None else None,
+            "previous": base - old if old is not None and base is not None and b and end - b <= tolerance else None,
+            "subscribers": subscribers - subs if subscribers is not None and subs is not None else None,
+            "initial_subscribers": subs,
+            "videos": regular or 0, "shorts": shorts or 0, "streams": streams or 0,
+        }
+    return result
