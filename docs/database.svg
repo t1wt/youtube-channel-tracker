@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="885" viewBox="0 0 1200 885">
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43596d"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="34" y="42" text-anchor="start" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#132f47">03    Схема PostgreSQL   /   ключи и основные поля</text>
+<rect x="30" y="88" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="46" y="117" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">sessions</text>
+<text x="46" y="145" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  token_hash</text>
+<text x="46" y="170" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  user_id</text>
+<text x="46" y="195" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">expires_at</text>
+<rect x="445" y="88" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="461" y="117" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">users</text>
+<text x="461" y="145" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  id</text>
+<text x="461" y="170" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">UQ  login</text>
+<text x="461" y="195" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">password_hash</text>
+<rect x="860" y="88" width="310" height="148" rx="14" fill="#f8fafc" stroke="#675a4f" stroke-width="2" />
+<text x="876" y="117" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#675a4f">quota_usage</text>
+<text x="876" y="145" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  day, bucket</text>
+<text x="876" y="170" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">used</text>
+<rect x="30" y="309" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="46" y="338" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">tracked_channels</text>
+<text x="46" y="366" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  user_id, channel_id</text>
+<text x="46" y="391" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  user_id</text>
+<text x="46" y="416" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  channel_id</text>
+<rect x="445" y="309" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="461" y="338" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">channels</text>
+<text x="461" y="366" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  id</text>
+<text x="461" y="391" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">title, handle, uploads_playlist</text>
+<text x="461" y="416" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">published_at, updated_at</text>
+<rect x="860" y="309" width="310" height="148" rx="14" fill="#f8fafc" stroke="#0b756c" stroke-width="2" />
+<text x="876" y="338" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#0b756c">channel_snapshots</text>
+<text x="876" y="366" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  channel_id, recorded_at</text>
+<text x="876" y="391" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  channel_id</text>
+<text x="876" y="416" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">views, subscribers, video_count</text>
+<rect x="30" y="537" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="46" y="566" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">tracked_videos</text>
+<text x="46" y="594" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  user_id, video_id</text>
+<text x="46" y="619" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  user_id</text>
+<text x="46" y="644" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  video_id</text>
+<rect x="445" y="537" width="310" height="148" rx="14" fill="#f8fafc" stroke="#245b91" stroke-width="2" />
+<text x="461" y="566" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#245b91">videos</text>
+<text x="461" y="594" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  id    FK  channel_id</text>
+<text x="461" y="619" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">title, kind, privacy_status</text>
+<text x="461" y="644" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">available, tags, published_at</text>
+<rect x="860" y="537" width="310" height="148" rx="14" fill="#f8fafc" stroke="#0b756c" stroke-width="2" />
+<text x="876" y="566" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#0b756c">video_snapshots</text>
+<text x="876" y="594" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  video_id, recorded_at</text>
+<text x="876" y="619" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">FK  video_id</text>
+<text x="876" y="644" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">views, likes, comments</text>
+<rect x="445" y="713" width="310" height="148" rx="14" fill="#f8fafc" stroke="#675a4f" stroke-width="2" />
+<text x="461" y="742" text-anchor="start" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#675a4f">metadata_changes</text>
+<text x="461" y="770" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">PK  id</text>
+<text x="461" y="795" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">entity, entity_id, changed_at</text>
+<text x="461" y="820" text-anchor="start" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#233c51">changes (JSONB)</text>
+<path d="M340 160 H443" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="392" y="148" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<path d="M340 382 H443" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="392" y="370" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<path d="M340 610 H443" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="392" y="598" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<path d="M860 382 H757" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="808" y="370" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">1 ← N</text>
+<path d="M860 610 H757" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="808" y="598" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">1 ← N</text>
+<path d="M186 309 V275 H522 V238" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="323" y="298" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<path d="M100 537 V501 H14 V257 H460 V238" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="59" y="490" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<path d="M600 537 V459" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="648" y="503" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">N → 1</text>
+<text x="30" y="762" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#245b91">PK   Первичный ключ</text>
+<text x="30" y="794" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#245b91">FK   Внешний ключ</text>
+<text x="30" y="826" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#245b91">UQ   Уникальное значение</text>
+<text x="833" y="754" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#233c51">Триггеры channels и videos</text>
+<text x="833" y="778" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#233c51">записывают изменения.</text>
+<text x="833" y="802" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#233c51">Пара entity, entity_id</text>
+<text x="833" y="826" text-anchor="start" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#233c51">задаёт объект без FK.</text>
+</svg>

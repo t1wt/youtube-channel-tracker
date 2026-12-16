@@ -7,7 +7,7 @@ from sqlalchemy import func, select, true
 from app import sync
 from app.auth import Database
 from app.channels import CurrentUser, user_channels
-from app.models import Channel, ChannelSnapshot, TrackedChannel, TrackedVideo, Video
+from app.models import Channel, ChannelSnapshot, TrackedChannel, TrackedVideo, Video, VideoSnapshot
 from app.stats import Window, series, time_range
 
 router = APIRouter(tags=["analytics"])
@@ -62,6 +62,40 @@ def compare(
         {"id": key, "title": titles[key], **series(db, ChannelSnapshot, key, window)}
         for key in channel_ids
     ]
+
+
+@router.get("/analytics/compare/videos")
+def compare_videos(
+    user: CurrentUser, db: Database, window: Window,
+    video_ids: Annotated[list[str], Query(min_length=2, max_length=10)],
+    age_days: int | None = Query(None, ge=1, le=365),
+):
+    if len(set(video_ids)) != len(video_ids):
+        raise HTTPException(422, "Выберите разные видео")
+    query = (
+        select(Video.id, Video.title, Video.published_at)
+        .join(TrackedChannel, TrackedChannel.channel_id == Video.channel_id)
+        .where(TrackedChannel.user_id == user.id, Video.id.in_(video_ids))
+    )
+    videos = {v.id: v for v in db.execute(query)}
+    if len(videos) != len(video_ids):
+        raise HTTPException(404, "Видео не найдено")
+    if age_days is None and window[0] is None:
+        first = db.scalar(select(func.min(VideoSnapshot.recorded_at)).where(
+            VideoSnapshot.video_id.in_(video_ids)
+        ))
+        window = first, window[1], window[2]
+    result = []
+    for key in video_ids:
+        video = videos[key]
+        bounds = window
+        if age_days is not None:
+            start = video.published_at
+            bounds = start, start + timedelta(days=age_days), "1d"
+        result.append({
+            "id": key, "title": video.title, **series(db, VideoSnapshot, key, bounds),
+        })
+    return result
 
 
 @router.get("/dashboard/rankings")

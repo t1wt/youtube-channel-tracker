@@ -351,47 +351,6 @@ time {
     gap: 12px;
     margin-top: 15px;
   }
-  .picker {
-    gap: 6px;
-  }
-  .event {
-    gap: 10px;
-  }
-}
-
-.picker,
-.legend,
-.legend span {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.picker {
-  margin: 24px 0;
-}
-.picker button {
-  padding: 7px 14px 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  overflow-wrap: anywhere;
-}
-.picker button[aria-pressed="true"] {
-  border-color: var(--fg);
-  background: var(--hover);
-}
-.picker img {
-  height: 28px;
-  width: 28px;
-}
-.legend {
-  margin: 16px 22px 22px;
-  font-size: 13px;
-}
-.legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 
 .panel {
@@ -417,5 +376,93 @@ time {
 @keyframes breathe {
   50% {
     --bar-opacity: 0.73;
+  }
+}
+
+.plot {
+  position: relative;
+}
+.plot[data-comparison="true"] {
+  height: clamp(280px, 36vh, 430px);
+}
+.markers {
+  position: absolute;
+  inset: auto 0 32px;
+  height: 26px;
+  pointer-events: none;
+}
+.marker {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  background: var(--hover);
+  color: var(--fg);
+  border-radius: 6px;
+  height: 24px;
+  min-width: 36px;
+  padding: 0 5px;
+  font-size: 11px;
+  gap: 3px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.marker svg {
+  width: 15px;
+  height: 15px;
+}
+.markers[data-compact="true"] .marker {
+  min-width: 16px;
+  height: 29px;
+  top: -3px;
+  padding: 0 1px;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 10px;
+  line-height: 11px;
+  border-radius: 4px;
+}
+.markers[data-compact="true"] svg {
+  width: 13px;
+  height: 13px;
+}
+.marker:hover:not(:disabled),
+.marker[data-state="open"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.releases {
+  width: min(340px, 94vw);
+  padding: 12px 16px;
+  max-height: min(380px, 60vh, var(--radix-popover-content-available-height));
+  overflow-y: auto;
+}
+.releases h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.releases > div {
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+}
+.releases small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.releases a {
+  font-size: 13px;
+  gap: 10px;
+}
+.releases a > div {
+  width: 76px;
+}
+.releases a small {
+  display: none;
+}
+@media (max-width: 700px) {
+  .plot[data-comparison="true"] {
+    height: 250px;
   }
 }

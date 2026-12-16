@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import db, quota, sync, worker
 from app.main import app
-from app.models import ChannelSnapshot
+from app.models import ChannelSnapshot, Video, VideoSnapshot
 
 
 @pytest.fixture(autouse=True)
@@ -281,3 +281,42 @@ def test_hour_boundaries(youtube, monkeypatch):
     ]
     assert [p["changes"]["views"] for p in hourly] == [20, 15]
     assert client.get("/channels/channel/popular").json()[0]["gain"] == 55
+
+
+def test_publication_window_and_video_comparison(youtube):
+    client = login("alice")
+    assert client.post("/channels", json={"channel": "@creator"}).status_code == 201
+    youtube["videos"][0]["id"] = "older"
+    assert client.put("/videos/older/tracking").status_code == 204
+    start = datetime(2025, 1, 1, 21, tzinfo=timezone.utc)
+    end = start + timedelta(days=1)
+    with Session(db.engine) as session:
+        for key, published in [("clip", start), ("older", end)]:
+            session.get(Video, key).published_at = published
+            for hours, views in [(1, 100), (23, 112), (24, 126), (72, 140)]:
+                session.add(VideoSnapshot(video_id=key, recorded_at=published + timedelta(hours=hours),
+                                          views=views))
+        session.commit()
+
+    params = {"start": start.isoformat(), "end": end.isoformat(), "include_publications": True}
+    path = "/channels/channel/statistics"
+    rows = client.get(path, params=params).json()["publications"]
+    assert [v["id"] for v in rows] == ["clip"]
+    other = login("bob")
+    assert other.get(path, params=params).status_code == 404
+
+    path = "/analytics/compare/videos"
+    params = {"video_ids": ["older", "clip"], "age_days": 7}
+    rows = client.get(path, params=params).json()
+    assert [r["id"] for r in rows] == ["older", "clip"]
+    assert [datetime.fromisoformat(r["start"]) for r in rows] == [end, start]
+    for row in rows:
+        assert row["totals"]["views"] == 40
+        assert [p["changes"]["views"] for p in row["points"]] == [12, 14, None]
+    assert other.get(path, params=params).status_code == 404
+    assert client.get(path, params={"video_ids": ["clip", "clip"]}).status_code == 422
+    assert client.get(path, params={"video_ids": ["clip"]}).status_code == 422
+    params = {"video_ids": ["older", "clip"], "start": start.isoformat(), "end": end.isoformat()}
+    rows = client.get(path, params=params).json()
+    assert not rows[0]["points"]
+    assert rows[1]["totals"]["views"] == 12

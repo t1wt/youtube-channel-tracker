@@ -104,8 +104,22 @@ def series(db, model, key, window):
 
 
 @router.get("/channels/{channel_id}/statistics")
-def channel_stats(channel: Annotated[Channel, Depends(owned_channel)], db: Database, window: Window):
-    return series(db, ChannelSnapshot, channel.id, window)
+def channel_stats(
+    channel: Annotated[Channel, Depends(owned_channel)], db: Database, window: Window,
+    include_publications: bool = False,
+):
+    result = series(db, ChannelSnapshot, channel.id, window)
+    if include_publications:
+        videos = select(
+            Video.id, Video.channel_id, Video.title, Video.thumbnail_url, Video.published_at,
+            Video.duration_seconds, Video.kind,
+        ).where(Video.channel_id == channel.id, Video.published_at < result["end"])
+        if result["start"] is not None:
+            videos = videos.where(Video.published_at >= result["start"])
+        result["publications"] = db.execute(
+            videos.order_by(Video.published_at, Video.id)
+        ).mappings().all()
+    return result
 
 
 @router.get("/videos/{video_id}/statistics")

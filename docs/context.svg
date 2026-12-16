@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="274" viewBox="0 0 1200 274">
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43596d"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="34" y="42" text-anchor="start" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#132f47">01    Контекст системы   /   C4 · уровень 1</text>
+<rect x="30" y="99" width="260" height="124" rx="14" fill="#f2f4f7" stroke="#64748b" stroke-width="2" />
+<text x="160.0" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#64748b">Пользователь</text>
+<text x="160.0" y="155" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#64748b">Человек</text>
+<text x="160.0" y="184" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Выбирает каналы</text>
+<text x="160.0" y="206" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и изучает их статистику</text>
+<rect x="440" y="99" width="320" height="124" rx="14" fill="#e9f4ff" stroke="#2363a3" stroke-width="2" />
+<text x="600.0" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2363a3">YouTube Channel Tracker</text>
+<text x="600.0" y="155" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#2363a3">Программная система</text>
+<text x="600.0" y="184" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Сохраняет историю и строит</text>
+<text x="600.0" y="206" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">графики по каналам и видео</text>
+<rect x="910" y="99" width="260" height="124" rx="14" fill="#fff1ed" stroke="#bd493a" stroke-width="2" />
+<text x="1040.0" y="130" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#bd493a">YouTube Data API v3</text>
+<text x="1040.0" y="155" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#bd493a">Внешняя система</text>
+<text x="1040.0" y="184" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Предоставляет публичные</text>
+<text x="1040.0" y="206" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">счётчики и метаданные</text>
+<path d="M290 160 H438" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="365" y="121" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Работает</text>
+<text x="365" y="141" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">в браузере</text>
+<path d="M760 160 H908" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="835" y="121" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Запрашивает</text>
+<text x="835" y="141" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">данные</text>
+</svg>

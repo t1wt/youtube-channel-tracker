@@ -1,5 +1,5 @@
 import { Count, Skeleton, useNotice } from "./Feedback";
-import { Choice, Dates, Presets } from "./Controls";
+import { Choice, Dates, Presets, day } from "./Controls";
 import { usePreferences } from "./Profile";
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -27,15 +27,6 @@ const metrics: Record<string, string> = {
   likes: "Лайки",
   comments: "Комментарии",
 };
-function day(offset = 0) {
-  const now = new Date();
-  now.setDate(now.getDate() + offset);
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
-}
 function Live({
   path,
   metric,
@@ -130,6 +121,7 @@ function Live({
           </div>
           {open && data && (
             <Plot
+              bars
               series={data}
               metric={metric}
               label={metrics[metric]}
@@ -251,6 +243,7 @@ function Panel({ channel, video }: { channel: Channel; video?: Video }) {
     end: boundary(end, true),
     interval,
   });
+  if (!video) params.set("include_publications", "true");
   const { data, error, isPlaceholderData } = useData<Series>(
     path + "/statistics?" + params,
     true,

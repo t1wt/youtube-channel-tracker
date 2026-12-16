@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="647" viewBox="0 0 1200 647">
+<defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#43596d"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="34" y="42" text-anchor="start" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#132f47">04    Масштабирование   /   100 000 пользователей в сутки</text>
+<rect x="30" y="90" width="300" height="124" rx="14" fill="#f2f4f7" stroke="#64748b" stroke-width="2" />
+<text x="180.0" y="121" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#64748b">Браузер</text>
+<text x="180.0" y="146" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#64748b">React</text>
+<text x="180.0" y="175" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Загружает приложение</text>
+<text x="180.0" y="197" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и запрашивает статистику</text>
+<rect x="450" y="90" width="300" height="124" rx="14" fill="#e9f4ff" stroke="#2363a3" stroke-width="2" />
+<text x="600.0" y="121" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2363a3">Балансировщик</text>
+<text x="600.0" y="146" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#2363a3">HTTPS</text>
+<text x="600.0" y="175" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Раздаёт статические файлы</text>
+<text x="600.0" y="197" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и распределяет запросы</text>
+<rect x="870" y="90" width="300" height="124" rx="14" fill="#e9f4ff" stroke="#2363a3" stroke-width="2" />
+<text x="1020.0" y="121" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2363a3">Экземпляры API</text>
+<text x="1020.0" y="146" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#2363a3">FastAPI · 2 и более</text>
+<text x="1020.0" y="175" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Проверяют сессии</text>
+<text x="1020.0" y="197" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и обслуживают запросы</text>
+<rect x="870" y="292" width="300" height="124" rx="14" fill="#e3f6f2" stroke="#11756c" stroke-width="2" />
+<text x="1020.0" y="323" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#11756c">PostgreSQL</text>
+<text x="1020.0" y="348" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#11756c">Основной узел</text>
+<text x="1020.0" y="377" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Хранит сессии, подписки,</text>
+<text x="1020.0" y="399" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">замеры и почасовые итоги</text>
+<rect x="450" y="292" width="300" height="124" rx="14" fill="#e3f6f2" stroke="#11756c" stroke-width="2" />
+<text x="600.0" y="323" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#11756c">Реплика PostgreSQL</text>
+<text x="600.0" y="348" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#11756c">Только чтение</text>
+<text x="600.0" y="377" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Обслуживает запросы</text>
+<text x="600.0" y="399" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">к историческим данным</text>
+<rect x="30" y="476" width="300" height="124" rx="14" fill="#fff1ed" stroke="#bd493a" stroke-width="2" />
+<text x="180.0" y="507" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#bd493a">YouTube Data API v3</text>
+<text x="180.0" y="532" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#bd493a">Внешняя система</text>
+<text x="180.0" y="561" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Возвращает статистику</text>
+<text x="180.0" y="583" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и метаданные</text>
+<rect x="450" y="476" width="300" height="124" rx="14" fill="#e9f4ff" stroke="#2363a3" stroke-width="2" />
+<text x="600.0" y="507" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2363a3">Сборщики</text>
+<text x="600.0" y="532" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#2363a3">Фоновые процессы</text>
+<text x="600.0" y="561" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Объединяют ID в пакеты</text>
+<text x="600.0" y="583" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и сохраняют результаты</text>
+<rect x="870" y="476" width="300" height="124" rx="14" fill="#e9f4ff" stroke="#2363a3" stroke-width="2" />
+<text x="1020.0" y="507" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#2363a3">Планировщик</text>
+<text x="1020.0" y="532" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#2363a3">Единая очередь заданий</text>
+<text x="1020.0" y="561" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">Создаёт задания по каналам</text>
+<text x="1020.0" y="583" text-anchor="middle" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#213b50">и времени сбора</text>
+<path d="M330 154 H448" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="390" y="138" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">HTTPS</text>
+<path d="M750 154 H868" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="810" y="138" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">HTTP</text>
+<path d="M1020 214 V290" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="1094" y="257" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Сессии, запись</text>
+<path d="M930 214 V247 H600 V290" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="743" y="237" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Чтение истории</text>
+<path d="M870 357 H752" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="809" y="339" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Репликация</text>
+<path d="M870 542 H752" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="810" y="529" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Задания</text>
+<path d="M450 542 H332" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="389" y="529" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">HTTPS</text>
+<path d="M700 476 V448 H930 V418" fill="none" stroke="#43596d" stroke-width="2" marker-end="url(#tip)"/>
+<text x="805" y="438" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="400" fill="#213b50">Запись SQL</text>
+</svg>
